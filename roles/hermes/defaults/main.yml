@@ -1,0 +1,58 @@
+---
+##
+# Default variables for the hermes role.
+##
+
+# Whether this host is the one that runs the agent. Everything is installed either way, but the agent's
+# services are only loaded when this is true: the chat platforms it connects to can't sensibly be served
+# from two machines at once, so a replacement host is prepared with this off and switched on at cutover.
+hermes_enabled: false
+
+# Hermes keeps everything here: its own checkout and toolchain, plus our configuration repository.
+hermes_home: "{{ ansible_user_dir }}/.hermes"
+
+# The private GitHub repository holding the agent's configuration, memories, skills and service
+# definitions. It is cloned with the GitHub CLI, using the login already present on the host.
+hermes_config_repo: karlmdavis/justdavis-hermes
+
+# The official installer. It is only used for the first install: after that, Hermes updates itself with
+# `hermes update`.
+hermes_installer_url: https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh
+
+# Where to find the tools this role runs: Hermes's own shim and the uv-installed tools, then Homebrew.
+hermes_path: "{{ ansible_user_dir }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:{{ ansible_env.PATH }}"
+
+# Whether to install the local (GPU) voice stack, which downloads several gigabytes.
+hermes_voice_enabled: true
+
+# The spaCy language model that the Kokoro text-to-speech voices need. Without it they try to install it
+# themselves on first use, and crash.
+hermes_spacy_model_url: >-
+  https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+# Command line tools to install with `uv tool install`. Each entry gives the arguments to pass, and the
+# name of a command it provides (used to tell whether it's already installed).
+hermes_uv_tools:
+  # Serves speech-to-text and text-to-speech. `[all]` is no use here: it leaves out python-multipart.
+  - provides: mlx_audio.server
+    args:
+      - "mlx-audio[server,tts,stt]"
+      - --with
+      - "misaki[en]"
+      - --with
+      - "{{ hermes_spacy_model_url }}"
+  - provides: parakeet-mlx
+    args:
+      - parakeet-mlx
+  # Lets the agent search and export from the Photos library.
+  - provides: osxphotos
+    args:
+      - osxphotos
+
+# The speech-to-text model, and the link that the agent's configuration refers to it by. The speech
+# server mis-routes model paths that contain a dot, which the downloaded copy's path does.
+hermes_parakeet_repo: mlx-community/parakeet-tdt-0.6b-v3
+hermes_parakeet_link: "{{ hermes_home }}/models/parakeet-tdt-v3"
+
+# The local port of the reverse proxy in front of the dashboard, which is published to the tailnet.
+hermes_dashboard_proxy_port: 9120

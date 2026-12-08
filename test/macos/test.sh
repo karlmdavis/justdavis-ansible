@@ -1,7 +1,7 @@
 #!/bin/bash
 
 ##
-# Runs the `Configure Macs` play against the local machine, twice: once to apply it, and once more to
+# Runs the Mac plays (`Configure Macs` and `Configure Agent Hosts`) against the local machine, twice: once to apply it, and once more to
 # verify that a second run changes nothing.
 #
 # This is meant for disposable machines, such as the hosted runners that the `test-macos` GitHub Actions
@@ -18,7 +18,7 @@ cd "${scriptDirectory}/../.."
 runPlay() {
   uv run ansible-playbook site.yml \
     --inventory-file=test/macos/hosts.yml \
-    --limit=macs \
+    --limit=ci-mac \
     --extra-vars "{is_test: true}" \
     "$@"
 }

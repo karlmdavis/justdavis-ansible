@@ -1,0 +1,108 @@
+---
+
+# The services are LaunchAgents: they belong to the user's desktop session, which only exists while that
+# user is logged in at the Mac's screen (in person, or through a KVM or Screen Sharing).
+- name: Check for a Desktop Session
+  ansible.builtin.command:
+    cmd: "launchctl print gui/{{ ansible_user_uid }}"
+  register: hermes_gui_session
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require a Desktop Session
+  ansible.builtin.assert:
+    that: hermes_gui_session.rc == 0
+    fail_msg: >-
+      {{ ansible_user_id }} is not logged in at this Mac's screen, so there is no desktop session to load
+      the agent's services into. Log in there (after unlocking the disk, if it has just restarted), then
+      run this again.
+    quiet: true
+
+# The definitions are authored in the configuration repository, which stays the source of truth: the
+# agent's own runbooks edit them there.
+- name: Find Service Definitions
+  ansible.builtin.find:
+    paths: "{{ hermes_home }}/launchd"
+    patterns: "*.plist"
+  register: hermes_plists
+
+- name: Install Service Definitions
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ ansible_user_dir }}/Library/LaunchAgents/{{ item.path | basename }}"
+    remote_src: true
+    mode: u=rw,g=r,o=r
+  loop: "{{ hermes_plists.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+  register: hermes_plists_installed
+
+- name: Check Which Services Are Loaded
+  ansible.builtin.command:
+    cmd: "launchctl print gui/{{ ansible_user_uid }}/{{ item.path | basename | splitext | first }}"
+  loop: "{{ hermes_plists.files }}"
+  loop_control:
+    label: "{{ item.path | basename | splitext | first }}"
+  register: hermes_services_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# A service whose definition changed has to be unloaded before the new one can be loaded.
+- name: Unload Changed Services
+  ansible.builtin.command:
+    cmd: "launchctl bootout gui/{{ ansible_user_uid }}/{{ item.item.path | basename | splitext | first }}"
+  loop: "{{ hermes_plists_installed.results }}"
+  loop_control:
+    label: "{{ item.item.path | basename | splitext | first }}"
+    index_var: hermes_index
+  when:
+    - item is changed
+    - hermes_services_loaded.results[hermes_index].rc == 0
+  changed_when: true
+
+# Loading straight after an unload intermittently fails with an I/O error, so it is retried.
+- name: Load Services
+  ansible.builtin.command:
+    cmd: "launchctl bootstrap gui/{{ ansible_user_uid }} {{ item.dest }}"
+  loop: "{{ hermes_plists_installed.results }}"
+  loop_control:
+    label: "{{ item.item.path | basename | splitext | first }}"
+    index_var: hermes_index
+  when: item is changed or hermes_services_loaded.results[hermes_index].rc != 0
+  register: hermes_service_load
+  until: hermes_service_load.rc == 0
+  retries: 3
+  delay: 3
+  changed_when: true
+
+# The dashboard and its proxy only listen locally. This publishes the proxy to the tailnet, with TLS, at
+# the root of this machine's Tailscale name.
+- name: Read Tailscale Serve Configuration
+  ansible.builtin.command:
+    cmd: tailscale serve status --json
+  environment:
+    PATH: "{{ hermes_path }}"
+  register: hermes_tailscale_serve
+  changed_when: false
+  check_mode: false
+
+- name: Publish Dashboard to the Tailnet
+  ansible.builtin.command:
+    cmd: "tailscale serve --bg --https=443 http://127.0.0.1:{{ hermes_dashboard_proxy_port }}"
+  environment:
+    PATH: "{{ hermes_path }}"
+  when: >-
+    ('http://127.0.0.1:' ~ hermes_dashboard_proxy_port) not in hermes_tailscale_serve.stdout
+  changed_when: true
+
+# The gateway (the agent itself) is deliberately not started from here. Hermes manages that service, and
+# its commands only work reliably from a shell inside the desktop session: one started over SSH lands in
+# a different launchd domain, where loading the service intermittently fails.
+- name: Explain How to Start the Gateway
+  ansible.builtin.debug:
+    msg: >-
+      The agent's supporting services are loaded. To start (or restart) the agent itself, open a terminal
+      at this Mac's screen, check that `launchctl managername` prints `Aqua`, and run
+      `hermes gateway install` followed by `hermes gateway status`.

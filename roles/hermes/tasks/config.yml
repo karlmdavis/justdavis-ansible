@@ -1,0 +1,50 @@
+---
+
+# The configuration repository is private, and is cloned before Hermes is installed so that the
+# installer finds our settings already in place. Tests have no access to it, and install into an empty
+# directory instead.
+
+- name: Check GitHub CLI Login
+  ansible.builtin.command:
+    cmd: gh auth status
+  environment:
+    PATH: "{{ hermes_path }}"
+  register: hermes_gh_auth
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: not is_test
+
+- name: Require GitHub CLI Login
+  ansible.builtin.assert:
+    that: hermes_gh_auth.rc == 0
+    fail_msg: >-
+      The GitHub CLI is not signed in on this host, so the private {{ hermes_config_repo }} repository
+      can't be cloned. Sign in there with `gh auth login`, then run this again.
+    quiet: true
+  when: not is_test
+
+- name: Clone Configuration Repository
+  ansible.builtin.command:
+    cmd: "gh repo clone {{ hermes_config_repo }} {{ hermes_home }}"
+    creates: "{{ hermes_home }}/.git"
+  environment:
+    PATH: "{{ hermes_path }}"
+  when: not is_test
+
+# The repository carries a pre-commit hook that blocks commits containing credentials, which matters
+# because the agent commits its own changes. Git only runs it once the clone opts in.
+- name: Enable Secret-Scanning Git Hook
+  community.general.git_config:
+    repo: "{{ hermes_home }}"
+    scope: local
+    name: core.hooksPath
+    value: githooks
+  when: not is_test
+
+- name: Create Hermes Directory (Tests Only)
+  ansible.builtin.file:
+    path: "{{ hermes_home }}"
+    state: directory
+    mode: u=rwx,g=,o=
+  when: is_test

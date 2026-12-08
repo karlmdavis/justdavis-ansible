@@ -1,0 +1,26 @@
+---
+
+# Use the official installer, rather than installing the Python package: only the installer's git
+# checkout includes the built terminal UI and dashboard.
+#
+# - `--skip-setup` makes it non-interactive, and leaves our configuration alone.
+# - `--skip-browser` leaves out its bundled Chromium: the agent drives a real Chrome instead.
+#
+# The installer creates the `hermes` command last, so its presence means the install completed.
+- name: Install Hermes
+  ansible.builtin.shell:
+    cmd: >
+      set -o pipefail; curl -fsSL {{ hermes_installer_url }} |
+      bash -s -- --skip-setup --skip-browser --hermes-home {{ hermes_home }}
+    executable: /bin/bash
+    creates: "{{ ansible_user_dir }}/.local/bin/hermes"
+  environment:
+    PATH: "{{ hermes_path }}"
+
+- name: Verify Hermes
+  ansible.builtin.command:
+    cmd: hermes --version
+  environment:
+    PATH: "{{ hermes_path }}"
+  changed_when: false
+  tags: test

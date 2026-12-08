@@ -1,0 +1,48 @@
+name: Test macOS
+
+# The AWS-based tests can only provision Linux hosts, so the Macs are tested here instead: the
+# `Configure Macs` play is run against the hosted runner itself.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install Python dependencies
+        run: uv sync
+
+      - name: Install external Ansible roles
+        run: uv run ansible-galaxy install -r install_roles.yml
+
+      # This workflow has no access to the vault password, so the encrypted vault is removed and the
+      # roles fall back to their `is_test` values. The password file itself just has to exist.
+      - name: Stand in for the vault
+        run: |
+          rm group_vars/all/vault.yml
+          echo "not-the-vault-password" > vault.password
+
+      - name: Check playbook syntax
+        run: uv run ansible-playbook site.yml --syntax-check
+
+      - name: Run the Configure Macs play, twice
+        run: ./test/macos/test.sh

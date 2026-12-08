@@ -1,48 +1,21 @@
 ---
 
-- name: Create User Home Directory
-  ansible.builtin.command:
-    cmd: /sbin/mkhomedir_helper {{ user_karl_target_user }}
-  args:
-    creates: "/home/{{ user_karl_target_user }}"
-  become: true
+# Wherever the target user isn't the one that Ansible connected as, the tasks below escalate to become
+# that user. On the Macs they're the same user, so nothing escalates.
 
-- name: Create User .ssh Directory
-  ansible.builtin.file:
-    state: directory
-    dest: "/home/{{ user_karl_target_user }}/.ssh"
-    mode: u=rwx,g=,o=
-    owner: "{{ user_karl_target_user }}"
-    group: "{{ user_karl_target_user }}"
-  become: true
+- name: Import tasks - linux.yml
+  ansible.builtin.import_tasks: linux.yml
+  when: ansible_system == 'Linux'
 
-- name: Authorize User for NOPASSWD sudo Use
-  ansible.builtin.copy:
-    dest: '/etc/sudoers.d/{{ user_karl_target_user }}'
-    content: |
-      # Allow the `{{ user_karl_target_user }}` account sudo access
-      # without requiring a password.
-      {{ user_karl_target_user }} ALL=(ALL) NOPASSWD:ALL
-    owner: root
-    group: root
-    mode: u=w,g=r,o=
-    validate: '/usr/sbin/visudo --check --file=%s'
-  become: true
-
-- name: Add User to sudo Group
-  # This seems redundant with the above sudoers.d entry,
-  # but is needed by polkit.
-  ansible.builtin.user:
-    name: "{{ user_karl_target_user }}"
-    groups: sudo
-    append: true
-  become: true
+- name: Import tasks - darwin.yml
+  ansible.builtin.import_tasks: darwin.yml
+  when: ansible_system == 'Darwin'
 
 - name: Authorize SSH Keys
   ansible.posix.authorized_key:
     user: "{{ user_karl_target_user }}"
     key: "{{ item }}"
-  become: true
+  become: "{{ user_karl_target_user != ansible_user_id }}"
   loop: "{{ user_karl_ssh_keys }}"
   when: user_karl_ssh_keys | length > 0
 
@@ -61,7 +34,7 @@
     state: present
     path: "{{ homebrew_prefix }}/bin"
   become_user: "{{ user_karl_target_user }}"
-  become: true
+  become: "{{ user_karl_target_user != ansible_user_id }}"
 
 - name: Initialize chezmoi with dotfiles repo
   ansible.builtin.shell:
@@ -69,24 +42,27 @@
       set -o pipefail; echo "personal" |
       chezmoi init --no-tty karlmdavis
     executable: /bin/bash
-    creates: "/home/{{ user_karl_target_user }}/.local/share/chezmoi"
+    creates: "{{ user_karl_home }}/.local/share/chezmoi"
   environment:
     PATH: "{{ ansible_env.PATH }}:{{ homebrew_prefix }}/bin:{{ homebrew_prefix }}/sbin"
     HOMEBREW_PREFIX: "{{ homebrew_prefix }}"
     HOMEBREW_CELLAR: "{{ homebrew_prefix }}/Cellar"
     HOMEBREW_REPOSITORY: "{{ homebrew_prefix }}"
   become_user: "{{ user_karl_target_user }}"
-  become: true
+  become: "{{ user_karl_target_user != ansible_user_id }}"
 
+# This installs the dotfiles' own package manifest through Homebrew too, so the first run can take a
+# while.
 - name: Apply chezmoi dotfiles
   ansible.builtin.command:
     cmd: chezmoi apply
     # Just checking for an arbitrary file that should exist if chezmoi has been applied.
-    creates: "/home/{{ user_karl_target_user }}/.config/zellij/config.kdl"
+    creates: "{{ user_karl_home }}/.config/zellij/config.kdl"
   environment:
     PATH: "{{ ansible_env.PATH }}:{{ homebrew_prefix }}/bin:{{ homebrew_prefix }}/sbin"
     HOMEBREW_PREFIX: "{{ homebrew_prefix }}"
     HOMEBREW_CELLAR: "{{ homebrew_prefix }}/Cellar"
     HOMEBREW_REPOSITORY: "{{ homebrew_prefix }}"
   become_user: "{{ user_karl_target_user }}"
-  become: true
+  become: "{{ user_karl_target_user != ansible_user_id }}"
+  when: user_karl_apply_dotfiles

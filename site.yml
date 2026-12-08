@@ -129,6 +129,9 @@
     - name: Import role - homebrew
       ansible.builtin.import_role:
         name: homebrew
+    - name: Import role - user_karl
+      ansible.builtin.import_role:
+        name: user_karl
 
 - name: Configure Development VM
   hosts: krout.karlanderica.justdavis.com

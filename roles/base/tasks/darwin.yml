@@ -25,11 +25,32 @@
   changed_when: true
   become: true
 
-# Sets the timezone through `systemsetup`.
+# The timezone is set here directly, rather than with the `community.general.timezone` module: macOS
+# applies the change asynchronously, and that module fails whenever it reads the old value straight back.
+- name: Read Timezone
+  ansible.builtin.command:
+    cmd: /usr/bin/readlink /etc/localtime
+  register: base_darwin_localtime
+  changed_when: false
+  check_mode: false
+
 - name: Configure Timezone
-  community.general.timezone:
-    name: "{{ base_timezone }}"
+  ansible.builtin.command:
+    cmd: "/usr/sbin/systemsetup -settimezone {{ base_timezone }}"
+  register: base_darwin_set_timezone
+  when: not base_darwin_localtime.stdout.endswith('/zoneinfo/' ~ base_timezone)
+  changed_when: true
   become: true
+
+- name: Wait for Timezone to Apply
+  ansible.builtin.command:
+    cmd: /usr/bin/readlink /etc/localtime
+  register: base_darwin_localtime_after
+  until: base_darwin_localtime_after.stdout.endswith('/zoneinfo/' ~ base_timezone)
+  retries: 15
+  delay: 2
+  changed_when: false
+  when: base_darwin_set_timezone is changed
 
 - name: Read Power Settings
   ansible.builtin.command:

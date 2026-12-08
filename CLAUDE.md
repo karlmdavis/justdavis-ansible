@@ -34,6 +34,8 @@ The codebase uses Ansible roles in `/roles/` for modular configuration:
 - `eddings_networking`: Network configuration specific to main server
 - `workstation_apps`: Desktop application setup
 - `user_karl`: User account configuration
+- `homebrew`: Homebrew itself, plus per-host packages
+- `hermes`: The agent framework that runs on the `hermes` group's Mac
 - Service-specific roles: `apache`, `dns_server`, `mail_server`, etc.
 
 ## Essential Commands

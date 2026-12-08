@@ -133,6 +133,15 @@
       ansible.builtin.import_role:
         name: user_karl
 
+# The Mac that runs Karl's always-on agent. Like the play above, this one does not escalate.
+- name: Configure Agent Hosts
+  hosts: hermes
+  gather_facts: true
+  tasks:
+    - name: Import role - hermes
+      ansible.builtin.import_role:
+        name: hermes
+
 - name: Configure Development VM
   hosts: krout.karlanderica.justdavis.com
   become: true

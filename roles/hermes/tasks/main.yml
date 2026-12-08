@@ -1,0 +1,21 @@
+---
+
+- name: Require macOS
+  ansible.builtin.assert:
+    that: ansible_system == 'Darwin'
+    fail_msg: The hermes role only supports macOS.
+    quiet: true
+
+- name: Import tasks - config.yml
+  ansible.builtin.import_tasks: config.yml
+
+- name: Import tasks - install.yml
+  ansible.builtin.import_tasks: install.yml
+
+- name: Import tasks - voice.yml
+  ansible.builtin.import_tasks: voice.yml
+  when: hermes_voice_enabled
+
+- name: Import tasks - services.yml
+  ansible.builtin.import_tasks: services.yml
+  when: hermes_enabled

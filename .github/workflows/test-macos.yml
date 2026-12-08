@@ -44,5 +44,5 @@ jobs:
       - name: Check playbook syntax
         run: uv run ansible-playbook site.yml --syntax-check
 
-      - name: Run the Configure Macs play, twice
+      - name: Run the Mac plays, twice
         run: ./test/macos/test.sh

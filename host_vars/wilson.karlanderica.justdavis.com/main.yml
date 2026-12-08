@@ -48,3 +48,11 @@ homebrew_casks:
   - todoist-app
   # The Claude desktop app. Claude Code itself is installed by the dotfiles.
   - claude
+
+##
+# The agent, "Oscar".
+##
+
+# Off until the agent is moved here from the machine it currently runs on: it can't run in two places at
+# once. Everything is still installed in the meantime, ready for the cutover.
+hermes_enabled: false

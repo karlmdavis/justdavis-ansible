@@ -1,0 +1,174 @@
+# promtool unit test for the UniFi device and access point uplink rules. The role's smoke tests run it
+# against the alert rules rendered with the device groups (roles/monitoring/tasks/test.yml).
+#   A: wireless uplink on 2.4 GHz throughout -> AccessPointUplinkOn24GHz after an hour, not before.
+#   B: wireless uplink on 5 GHz at -62 dBm throughout -> nothing.
+#   C: cabled access point -> nothing from the uplink rules.
+#   A again: uplink at -80 dBm -> AccessPointUplinkWeak after 30 minutes of a 30-minute average; mean
+#      round trip 30 ms -> AccessPointUplinkSlow likewise; the same round trip on a HomePod's address
+#      -> nothing (not an access point).
+#   D: listed as not connected from the 10th minute -> UniFiDeviceOffline five minutes later.
+#   E: in the list for ten minutes, then gone from it while the exporter still reads the console ->
+#      UniFiDeviceMissing five minutes later.
+#   Speaker-A connected, Speaker-B not -> HomePodNotOnWifi for B only; a tablet not connected -> nothing.
+#   UnPoller's reading 400 s old from the 20th minute -> UnPollerReadingStale ten minutes later.
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'unifi_up'
+        values: '1x70'
+      - series: 'unifi_device_info{name="A", mac="02:00:00:00:00:f1", role="access_point", model="M", uplink_type="wireless", uplink_band="2.4 GHz", uplink_name="Router"}'
+        values: '1x70'
+      - series: 'unifi_device_info{name="B", mac="02:00:00:00:00:f2", role="access_point", model="M", uplink_type="wireless", uplink_band="5 GHz", uplink_name="Router"}'
+        values: '1x70'
+      - series: 'unifi_device_info{name="C", mac="02:00:00:00:00:f3", role="access_point", model="M", uplink_type="wire", uplink_band="", uplink_name=""}'
+        values: '1x70'
+      - series: 'unifi_device_uplink_signal_dbm{name="A", mac="02:00:00:00:00:f1"}'
+        values: '-80x70'
+      - series: 'unifi_device_uplink_signal_dbm{name="B", mac="02:00:00:00:00:f2"}'
+        values: '-62x70'
+      - series: 'unifi_device_online{name="A", mac="02:00:00:00:00:f1"}'
+        values: '1x70'
+      - series: 'unifi_device_online{name="D", mac="02:00:00:00:00:f4"}'
+        values: '1x9 0x60'
+      - series: 'unifi_device_online{name="E", mac="02:00:00:00:00:f5"}'
+        values: '1x9 stale'
+      - series: 'unifi_device_uptime_seconds{name="A", mac="02:00:00:00:00:f1"}'
+        values: '100000+60x70'
+      - series: 'unifi_device_uptime_seconds{name="B", mac="02:00:00:00:00:f2"}'
+        values: '60+60x70'
+      - series: 'ping_rtt_mean_seconds{ip="192.0.2.11"}'
+        values: '0.03x70'
+      - series: 'monitoring_target_info{ip="192.0.2.11", name="A", kind="access_point", airplay_name=""}'
+        values: '1x70'
+      - series: 'ping_rtt_mean_seconds{ip="192.0.2.110"}'
+        values: '0.03x70'
+      - series: 'monitoring_target_info{ip="192.0.2.110", name="Speaker-A", kind="homepod", airplay_name="Speaker A"}'
+        values: '1x70'
+      - series: 'unifi_tracked_client_connected{name="Speaker-A", mac="02:00:00:00:00:10", kind="homepod"}'
+        values: '1x70'
+      - series: 'unifi_tracked_client_connected{name="Speaker-B", mac="02:00:00:00:00:11", kind="homepod"}'
+        values: '0x70'
+      - series: 'unifi_tracked_client_connected{name="Tablet", mac="02:00:00:00:00:20", kind="ipad"}'
+        values: '0x70'
+      - series: 'unpoller_prometheus_cache_age_seconds'
+        values: '5x19 400x50'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: AccessPointUplinkOn24GHz
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: AccessPointUplinkOn24GHz
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: A
+              mac: "02:00:00:00:00:f1"
+              role: access_point
+              model: M
+              uplink_type: wireless
+              uplink_band: 2.4 GHz
+              uplink_name: Router
+            exp_annotations:
+              summary: >-
+                Access point A has had a 2.4 GHz uplink for an hour: slow for everything behind it and a
+                load on the 2.4 GHz band; restarting it from the UniFi application makes it pick its
+                uplink again
+      - eval_time: 29m
+        alertname: AccessPointUplinkWeak
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: AccessPointUplinkWeak
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: A
+              mac: "02:00:00:00:00:f1"
+            exp_annotations:
+              summary: >-
+                Access point A has had a wireless uplink at -80 dBm on average for an hour, against about
+                -62 dBm where it was placed
+      - eval_time: 29m
+        alertname: AccessPointUplinkSlow
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: AccessPointUplinkSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: A
+              kind: access_point
+              ip: 192.0.2.11
+            exp_annotations:
+              summary: >-
+                Access point A has answered ping in 30ms on average for an hour, against about 3 ms when
+                its uplink is healthy
+      - eval_time: 14m
+        alertname: UniFiDeviceOffline
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: UniFiDeviceOffline
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: D
+              mac: "02:00:00:00:00:f4"
+            exp_annotations:
+              summary: "D is offline: the UniFi application lists it as not connected"
+      - eval_time: 14m
+        alertname: UniFiDeviceMissing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: UniFiDeviceMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: E
+              mac: "02:00:00:00:00:f5"
+            exp_annotations:
+              summary: E is no longer in the UniFi application's device list at all, online or offline
+      - eval_time: 5m
+        alertname: UniFiDeviceRebooted
+        exp_alerts:
+          - exp_labels:
+              severity: info
+              name: B
+              mac: "02:00:00:00:00:f2"
+            exp_annotations:
+              summary: B rebooted
+      - eval_time: 15m
+        alertname: UniFiDeviceRebooted
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: HomePodNotOnWifi
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              name: Speaker-B
+              mac: "02:00:00:00:00:11"
+              kind: homepod
+            exp_annotations:
+              summary: HomePod Speaker-B is not connected to any access point
+      - eval_time: 29m
+        alertname: UnPollerReadingStale
+        exp_alerts: []
+      - eval_time: 31m
+        alertname: UnPollerReadingStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: >-
+                UnPoller has had no fresh reading from the Dream Router for ten minutes: the Wi-Fi
+                client, radio and WAN series it exports are frozen at its last one
+      # The rules these replace must stay removed.
+      - eval_time: 61m
+        alertname: MeshPointBackhaulOn24GHz
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: AmpliFiScrapeFailing
+        exp_alerts: []

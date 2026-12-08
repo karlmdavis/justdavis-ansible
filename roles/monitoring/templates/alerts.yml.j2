@@ -50,21 +50,20 @@
 {% set reboot_uptime_seconds = 600 %}
 {# The offsite backup runs nightly; 36 hours tolerates one missed or overlong run before alerting. #}
 {% set backup_max_age_seconds = 129600 %}
-{# Mesh point backhaul. The thresholds were chosen by replaying the rules over the 40 days of data to
-   2026-11-01, which held one bad episode: the Kitchen mesh point's backhaul fell from 5 GHz to 2.4 GHz on
-   2026-10-16 and stayed there until a restart on 11-01, taking its mean round trip from 2 ms to 40-85 ms a
-   day, every client behind it and on the router's 2.4 GHz radio with it, and nobody noticed for 16 days.
-   Mean round trip above 20 ms over 30 minutes: never two windows in a row before the episode, sustained
-   from 10-21. Three or more re-joins in an hour (`increase` extrapolates to the window's edges, so the
-   value reads above three once three have happened): only on 10-28 to 10-30, and single hours on two
-   other days; above one in an hour fires on scattered single hours all through September. A 2.4 GHz backhaul
-   for an hour: only the episode and the mesh's first day. #}
+{# Access point uplink. The Express 7 reaches the Dream Router over a wireless uplink, and the lesson
+   these rules carry over is the AmpliFi's (2026-10-16 to 11-01, see the README): a mesh point's
+   backhaul fell from 5 GHz to 2.4 GHz, took its mean round trip from 2 ms to 40-85 ms and every client
+   behind it with it, and nobody noticed for 16 days. The round-trip threshold is the one that episode
+   calibrated; the Express answers ping in about 3 ms on a healthy 5 GHz uplink (2026-12-07), so it
+   carries over as it is. The signal threshold is a first estimate with no local incident behind it:
+   Ubiquiti's guidance for a wireless uplink is -65 dBm or better, the Express sits at -62 dBm, and the
+   rule waits for a clear step below that. Revisit both once there is history to replay them over. #}
 {# How long HomeKitAccessoryUnpaired remembers that an accessory was once paired. Long enough that the
    alert is not mistaken for resolved while someone still means to re-pair the accessory, short enough
    to be inside what the TSDB keeps. #}
 {% set homekit_was_paired_window = '30d' %}
-{% set mesh_point_rtt_mean_seconds = 0.02 %}
-{% set mesh_point_rejoins_per_hour = 3 %}
+{% set access_point_rtt_mean_seconds = 0.02 %}
+{% set access_point_uplink_signal_min_dbm = -72 %}
 groups:
   - name: collectors
     rules:
@@ -198,16 +197,16 @@ groups:
     rules:
       # The ping and AirPlay probes drop a HomePod within one poll of it leaving the WiFi, so the
       # rules below cannot see that case; this one can.
-      # This is the router's view alone, so it is blind while the AmpliFi scrape is down (the series
-      # is cleared, and AmpliFiScrapeFailing says so); a HomePod gone from every address source is
+      # This is the router's view alone, so it is blind while the UniFi scrape is down (the series
+      # is cleared, and UniFiScrapeFailing says so); a HomePod gone from every address source is
       # TrackedDeviceAddressUnknown's business.
       - alert: HomePodNotOnWifi
-        expr: amplifi_tracked_client_associated{kind="homepod"} == 0
+        expr: unifi_tracked_client_connected{kind="homepod"} == 0
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "HomePod {{ L }} $labels.name {{ R }} is not associated with any access point"
+          summary: "HomePod {{ L }} $labels.name {{ R }} is not connected to any access point"
 
       # The two rules below rest on probes aimed at addresses from the device address inventory, so
       # each also requires that the HomePod's address is fresh. By construction a HomePod with no fresh
@@ -273,99 +272,105 @@ groups:
             cannot be read from, so whether it is playing and which group it is in are unknown; the
             airplay exporter's log says what is wrong with the record
 
-  - name: amplifi
+  - name: unifi
     rules:
-      - alert: AmpliFiRebooted
-        expr: amplifi_router_uptime_seconds < {{ reboot_uptime_seconds }}
+      - alert: UniFiDeviceRebooted
+        expr: unifi_device_uptime_seconds < {{ reboot_uptime_seconds }}
         labels:
           severity: info
         annotations:
-          summary: "The AmpliFi router rebooted"
+          summary: "{{ L }} $labels.name {{ R }} rebooted"
 
-      - alert: MeshPointRebooted
-        expr: amplifi_mesh_point_uptime_seconds < {{ reboot_uptime_seconds }}
-        labels:
-          severity: info
-        annotations:
-          summary: "Mesh point {{ L }} $labels.name {{ R }} rebooted"
-
-      # The router keeps listing a mesh point it has lost, under "offline", so this is the usual form
-      # of a dropped mesh point; MeshPointMissing below covers one that vanishes altogether.
-      - alert: MeshPointOffline
-        expr: amplifi_mesh_point_online == 0
+      # The application keeps listing a device it has lost, in a state other than connected, so this
+      # is the usual form of a dropped access point; UniFiDeviceMissing below covers one that vanishes
+      # from the list altogether (forgotten in the application).
+      - alert: UniFiDeviceOffline
+        expr: unifi_device_online == 0
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: "Mesh point {{ L }} $labels.name {{ R }} is offline: the router lists it as lost from the mesh"
+          summary: "{{ L }} $labels.name {{ R }} is offline: the UniFi application lists it as not connected"
 
-      # Every mesh point seen in the last week, minus those the router lists now, so the alert names
+      # Every device seen in the last week, minus those the application lists now, so the alert names
       # the missing one without a hard-coded list; after a week of absence it resolves on its own.
-      - alert: MeshPointMissing
+      - alert: UniFiDeviceMissing
         expr: >-
-          max_over_time(amplifi_mesh_point_online[7d]) unless on (mac) amplifi_mesh_point_online
-          and on () amplifi_up == 1
+          max_over_time(unifi_device_online[7d]) unless on (mac) unifi_device_online
+          and on () unifi_up == 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: >-
-            Mesh point {{ L }} $labels.name {{ R }} is no longer in the router's topology at all,
+            {{ L }} $labels.name {{ R }} is no longer in the UniFi application's device list at all,
             online or offline
 
-      # The backhaul. A 2.4 GHz backhaul is slow and shares the router's 2.4 GHz radio with the HomePods,
-      # so a mesh point on one degrades the whole 2.4 GHz band (2026-10-16 to 11-01, see the README);
-      # restarting the mesh point from the AmpliFi app made it rejoin on 5 GHz. The round-trip rule
-      # catches a backhaul that is slow for any other reason, including a daisy chain through a bad
-      # link, and lagged the band change by five days in the one episode; the re-join rule catches a
-      # backhaul that keeps dropping. Daisy-chaining (level 3) by itself is not alerted on: the Kitchen
-      # mesh point hung off the Living Room one on 5 GHz from 2026-09-29 to 10-02 at 2-4 ms.
-      - alert: MeshPointBackhaulOn24GHz
-        expr: amplifi_mesh_point_info{backhaul_band="2.4 GHz"} == 1
+      # The uplink of an access point that has no cable. A 2.4 GHz uplink is slow and shares the 2.4 GHz
+      # band with the devices that can use nothing else; the signal rule catches an uplink that has
+      # weakened before it changes band; the round-trip rule catches one that is slow for any other
+      # reason. There is no rule for an uplink that keeps dropping, as there was for the AmpliFi mesh:
+      # the application exposes no count of re-connections, and UniFiDeviceOffline is what a drop of
+      # five minutes looks like. A cabled access point has no band or signal and matches none of these.
+      - alert: AccessPointUplinkOn24GHz
+        expr: unifi_device_info{uplink_type="wireless", uplink_band="2.4 GHz"} == 1
         for: 1h
         labels:
           severity: warning
         annotations:
           summary: >-
-            Mesh point {{ L }} $labels.name {{ R }} has had a 2.4 GHz backhaul for an hour: slow for
-            everything behind it and a load on the router's 2.4 GHz radio; restarting the mesh point
-            from the AmpliFi app makes it pick its backhaul again
+            Access point {{ L }} $labels.name {{ R }} has had a 2.4 GHz uplink for an hour: slow for
+            everything behind it and a load on the 2.4 GHz band; restarting it from the UniFi
+            application makes it pick its uplink again
 
-      - alert: MeshPointBackhaulSlow
-        expr: >-
-          (avg_over_time(ping_rtt_mean_seconds[30m])
-            * on (ip) group_left (name, kind) monitoring_target_info{kind="mesh_point"})
-          > {{ mesh_point_rtt_mean_seconds }}
+      - alert: AccessPointUplinkWeak
+        expr: avg_over_time(unifi_device_uplink_signal_dbm[30m]) < {{ access_point_uplink_signal_min_dbm }}
         for: 30m
         labels:
           severity: warning
         annotations:
           summary: >-
-            Mesh point {{ L }} $labels.name {{ R }} has answered ping in
-            {{ L }} $value | humanizeDuration {{ R }} on average for an hour, against about 2 ms when its
-            backhaul is healthy
+            Access point {{ L }} $labels.name {{ R }} has had a wireless uplink at
+            {{ L }} $value | printf "%.0f" {{ R }} dBm on average for an hour, against about -62 dBm
+            where it was placed
 
-      - alert: MeshPointBackhaulFlapping
+      - alert: AccessPointUplinkSlow
         expr: >-
-          increase(amplifi_mesh_point_connections_total{direction="to"}[1h])
-          > {{ mesh_point_rejoins_per_hour }}
+          (avg_over_time(ping_rtt_mean_seconds[30m])
+            * on (ip) group_left (name, kind) monitoring_target_info{kind="access_point"})
+          > {{ access_point_rtt_mean_seconds }}
+        for: 30m
         labels:
           severity: warning
         annotations:
           summary: >-
-            Mesh point {{ L }} $labels.name {{ R }} re-joined the mesh
-            {{ L }} $value | printf "%.0f" {{ R }} times in the last hour
+            Access point {{ L }} $labels.name {{ R }} has answered ping in
+            {{ L }} $value | humanizeDuration {{ R }} on average for an hour, against about 3 ms when its
+            uplink is healthy
 
-      - alert: AmpliFiScrapeFailing
-        expr: amplifi_up == 0
+      - alert: UniFiScrapeFailing
+        expr: unifi_up == 0
         for: 10m
         labels:
           severity: warning
         annotations:
           summary: >-
-            The AmpliFi exporter cannot read the router: the WiFi association, signal and mesh series are
+            The UniFi exporter cannot read the Dream Router: the uplink and tracked-client series are
             gone and HomePodNotOnWifi is blind until it recovers; device addresses still come from mDNS
             and the neighbour table
+
+      # UnPoller keeps answering scrapes from its last good reading when it cannot reach the console,
+      # so its series do not end and CollectorDown does not fire: the per-client and per-radio charts
+      # simply stop moving. Its own gauge of how old that reading is says so (-1 before the first one).
+      - alert: UnPollerReadingStale
+        expr: unpoller_prometheus_cache_age_seconds > 300 or unpoller_prometheus_cache_age_seconds < 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: >-
+            UnPoller has had no fresh reading from the Dream Router for ten minutes: the Wi-Fi client,
+            radio and WAN series it exports are frozen at its last one
 
   # The device address inventory (common/device_addresses.py in the exporters): where the probes learn
   # each tracked device's address, and what to say when they cannot.
@@ -387,7 +392,7 @@ groups:
             (router, mDNS, neighbour table) for the freshness window, so nothing is probing it
 
       # A producer that has stopped writing its file. The router source is left out: when it stops,
-      # AmpliFiScrapeFailing already says so, and two notifications for one cause is noise. A source the
+      # UniFiScrapeFailing already says so, and two notifications for one cause is noise. A source the
       # exporter is not running (no LAN subnet configured) never writes, which is not staleness.
       - alert: DeviceAddressSourceStale
         expr: >-

@@ -70,9 +70,9 @@ def test_parse_static_targets_rejects_non_ip() -> None:
 
 
 def test_env_host_treats_blank_as_not_configured() -> None:
-    assert env_host({"MONITORING_AMPLIFI_HOST": "  "}, "MONITORING_AMPLIFI_HOST") is None
-    assert env_host({}, "MONITORING_AMPLIFI_HOST") is None
-    assert env_host({"MONITORING_AMPLIFI_HOST": "10.0.0.1"}, "MONITORING_AMPLIFI_HOST") == "10.0.0.1"
+    assert env_host({"MONITORING_UNIFI_HOST": "  "}, "MONITORING_UNIFI_HOST") is None
+    assert env_host({}, "MONITORING_UNIFI_HOST") is None
+    assert env_host({"MONITORING_UNIFI_HOST": "10.0.0.1"}, "MONITORING_UNIFI_HOST") == "10.0.0.1"
 
 
 def test_env_int_uses_default_and_rejects_garbage() -> None:

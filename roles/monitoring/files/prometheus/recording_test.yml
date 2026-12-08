@@ -151,3 +151,34 @@ tests:
             value: 0
           - labels: 'homepod:session_state{name="D"}'
             value: 0
+
+  # homepod:download_bits_per_second:rate2m. Speaker-A downloads 1000 bytes a second throughout, and
+  # roams from one access point to another at 3m, which ends one of UnPoller's series (its labels name
+  # the access point) and starts another from zero: the rate carries on under the one name. Speaker-B
+  # is connected but UnPoller has no counter for it, and a tablet is not a HomePod: neither is recorded.
+  - interval: 30s
+    input_series:
+      - series: 'unpoller_client_transmit_bytes_total{mac="02:00:00:00:00:10", name="Speaker-A-hostname", ap_name="Router"}'
+        values: '0+30000x6 stale'
+      - series: 'unpoller_client_transmit_bytes_total{mac="02:00:00:00:00:10", name="Speaker-A-hostname", ap_name="Express"}'
+        values: '_x7 0+30000x9'
+      - series: 'unpoller_client_transmit_bytes_total{mac="02:00:00:00:00:20", name="tablet", ap_name="Router"}'
+        values: '0+30000x16'
+      - series: 'unifi_tracked_client_connected{mac="02:00:00:00:00:10", name="Speaker-A", kind="homepod"}'
+        values: '1x16'
+      - series: 'unifi_tracked_client_connected{mac="02:00:00:00:00:11", name="Speaker-B", kind="homepod"}'
+        values: '1x16'
+      - series: 'unifi_tracked_client_connected{mac="02:00:00:00:00:20", name="Tablet", kind="ipad"}'
+        values: '1x16'
+    # Rounded: the rate comes out a floating-point hair under 8000.
+    promql_expr_test:
+      - expr: round(homepod:download_bits_per_second:rate2m)
+        eval_time: 2m30s
+        exp_samples:
+          - labels: '{name="Speaker-A"}'
+            value: 8000
+      - expr: round(homepod:download_bits_per_second:rate2m)
+        eval_time: 7m
+        exp_samples:
+          - labels: '{name="Speaker-A"}'
+            value: 8000

@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "rc": "ok"
+ },
+ "data": [
+  {
+   "mac": "02:00:00:00:00:01",
+   "name": "Test Router",
+   "model": "UDMA67A",
+   "type": "udm",
+   "ip": "203.0.113.141",
+   "state": 1,
+   "adopted": true,
+   "uptime": 338828,
+   "is_access_point": true,
+   "wan1": {
+    "up": true,
+    "speed": 1000,
+    "ip": "203.0.113.141"
+   },
+   "uplink": {
+    "type": "wire",
+    "up": true,
+    "name": "eth3",
+    "speed": 1000,
+    "max_speed": 10000,
+    "rx_rate": 684944,
+    "tx_rate": 256400,
+    "ip": "203.0.113.141",
+    "latency": 15,
+    "uptime": 338651
+   }
+  },
+  {
+   "mac": "02:00:00:00:00:02",
+   "name": "Living Room",
+   "model": "UDMA69B",
+   "type": "udm",
+   "ip": "192.0.2.209",
+   "state": 1,
+   "adopted": true,
+   "uptime": 99654,
+   "is_access_point": true,
+   "gateway_mac": "02:00:00:00:00:01",
+   "uplink": {
+    "type": "wireless",
+    "up": true,
+    "uplink_mac": "02:00:00:00:00:01",
+    "ap_mac": "02:00:00:00:00:01",
+    "uplink_device_name": "Test Router",
+    "radio": "na",
+    "radio_name": "wifi1",
+    "channel": 48,
+    "signal": -62,
+    "rssi": 31,
+    "rx_rate": 576400,
+    "tx_rate": 432400,
+    "essid": "vwire-0000000000000000",
+    "is_mesh_v3": true,
+    "name": "vwiresta8"
+   },
+   "uplink_table": [
+    {
+     "radio": "na",
+     "signal": -61,
+     "channel": "48",
+     "rssi": 32
+    }
+   ]
+  }
+ ]
+}

@@ -44,10 +44,18 @@ scrape_configs:
           - {{ monitoring_docker_gateway }}:{{ monitoring_lan_discovery_exporter_port }}
 
   # Bridge-network exporters are reached by service name.
-  - job_name: amplifi
+  - job_name: unifi
     static_configs:
       - targets:
-          - amplifi_exporter:{{ monitoring_amplifi_exporter_port }}
+          - unifi_exporter:{{ monitoring_unifi_exporter_port }}
+
+  # UnPoller reads the console every 30 s and answers scrapes from its last reading, so scraping it
+  # more often would only store repeats.
+  - job_name: unpoller
+    scrape_interval: 30s
+    static_configs:
+      - targets:
+          - unpoller:{{ monitoring_unpoller_port }}
 
   - job_name: gateway
     static_configs:

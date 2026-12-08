@@ -21,9 +21,13 @@ unit:
 - **blackbox_exporter** connects to each HomePod's AirPlay port to tell "wedged AirPlay service" from
   "bad WiFi".
 - **node_exporter** records eddings' own CPU, memory, and WAN/LAN interface counters.
-- **amplifi_exporter** (custom) reads the AmpliFi router's web UI: which mesh point and band every
-  client is on, its signal quality and link rates, mesh point backhaul health, and WAN throughput. It
-  also records the router's view of every device's address in the device address inventory.
+- **unpoller** ([UnPoller](https://unpoller.com/), as it comes) reads the UniFi Network application on
+  the Dream Router: every client's access point, band, signal and traffic, every radio's channel and
+  how busy it is, and the WAN port.
+- **unifi_exporter** (custom) reads the same application for the three things UnPoller does not give:
+  each UniFi device's uplink (for the Express 7's wireless one, its band, signal and link rates), each
+  tracked client's presence, access point and band under the names this role gives it, and the
+  application's view of every device's address for the device address inventory.
 - **gateway_exporter** (custom) reads the Comcast Business gateway's status page: uptime, whether the
   Internet connection is active, and the downstream DOCSIS channels' SNR, power, and codeword error
   counters.
@@ -44,12 +48,12 @@ The custom exporters are a small typed Python package in `files/exporters/` (see
 
 ### Why this data
 
-- A HomePod stuck on a distant mesh point, or on 2.4 GHz, was the opening hypothesis for stuttering
-  multi-room AirPlay. The AmpliFi feed is the only source for that, so it is polled every 30 seconds.
+- A HomePod stuck on a distant access point, or on 2.4 GHz, was the opening hypothesis for stuttering
+  multi-room AirPlay. The router is the only source for that, so it is polled every 30 seconds.
   What the data then showed was more specific, and partly the opposite; see the next section.
 - AirPlay "cannot find / cannot connect" failures are often mDNS discovery problems rather than radio
   problems. The active mDNS resolve, the TCP port probe, and the ping data separate those cases.
-- Video-call trouble is localised by pinging each hop separately: the AmpliFi router, the Comcast
+- Video-call trouble is localised by pinging each hop separately: the Dream Router, the Comcast
   gateway (both sides), Comcast's resolver inside the ISP network, and public anchors. Whichever hop
   first shows loss or latency is where the problem is.
 - DOCSIS SNR, power, and uncorrectable codewords distinguish a line problem (which a reboot only masks)
@@ -57,9 +61,12 @@ The custom exporters are a small typed Python package in `files/exporters/` (see
 
 ### What the data has shown about AirPlay and the mesh
 
-Findings from the first weeks of data (2026-09-23 to 2026-10-03), kept here because each one changed
-what the role measures or how the network is set up. The network is an AmpliFi HD router and two
-AmpliFi mesh points on wireless backhaul, nine HomePods, and the usual phones, tablets and laptops.
+Findings from the first weeks of data (2026-09-23 to 2026-10-03, with one from November), kept here
+because each one changed what the role measures or how the network is set up. The network then was an
+AmpliFi HD router and two AmpliFi mesh points on wireless backhaul, nine HomePods, and the usual phones,
+tablets and laptops. A Dream Router 7 and one Express 7 on a wireless uplink replaced the AmpliFi gear
+on 2026-12-07; the findings are about that earlier network, the `amplifi_*` series they cite end that
+day, and which of them still hold on the new one is an open question the new series are there to answer.
 Device names are left out; the dashboards have them.
 
 - **HomePods on 5 GHz drop out of multicast mDNS; HomePods on 2.4 GHz never did.** A HomePod on any
@@ -115,17 +122,17 @@ down a column is the diagnosis; the last column is the rule that says so.
 
 | Failure | What isolates it | Alert |
 |---|---|---|
-| HomePod has left the WiFi | `amplifi_tracked_client_associated` is 0 (the ping and AirPlay probes drop it at the same moment, so only this gauge can see it). | `HomePodNotOnWifi` |
-| HomePod is on the WiFi but not reachable | Associated, but `ping_loss_ratio` for its address is 1 (and that address is fresh, see below). `amplifi_client_signal_quality`, band, and mesh point say whether the radio link is the reason. | `HomePodUnreachable` |
+| HomePod has left the WiFi | `unifi_tracked_client_connected` is 0 (the ping and AirPlay probes drop it at the same moment, so only this gauge can see it). | `HomePodNotOnWifi` |
+| HomePod is on the WiFi but not reachable | Connected, but `ping_loss_ratio` for its address is 1 (and that address is fresh, see below). `unpoller_client_radio_signal_db`, and the band and access point in `unifi_tracked_client_info`, say whether the radio link is the reason. | `HomePodUnreachable` |
 | HomePod is reachable but AirPlay is wedged | Ping is fine, but the TCP probe of port 7000 (`probe_success`) fails, at a fresh address. Restarting the HomePod fixes this one. | `HomePodAirPlayPortDown` |
 | How the probes know each device's address | The device address inventory: three sources each record what they see (the router's client table and wired directory, mDNS announcements, the host's neighbour table), and the probes use the freshest observation under three minutes old, preferring the neighbour table (the device itself answering for the address), then mDNS, then the router. `device_address_fresh` is 1 for a tracked device being probed, `device_address_age_seconds{source}` says how long since any source saw it. A device no source has seen for three minutes is not probed at all: its ping, port and unicast series end rather than following an address it may no longer have. | `TrackedDeviceAddressUnknown`, for the kinds expected online at all times. |
-| HomePod answers on port 7000 but the multicast path has lost it | Port open and a unicast mDNS query to the HomePod's own address answers (`airplay_service_unicast_resolved` is 1), but the multicast query from the wired LAN (`airplay_service_resolved`) fails. Seen 2026-09-24 on 5 GHz clients of every access point, never on 2.4 GHz; the HomePod recovers on its own next announcement, and a phone may still list it from its cache. `amplifi_client_airplay_advertised` gives the router's view for comparison. | None: recorded and charted. It was an alert until 2026-09-28, and fired most of the time for HomePods that could be played to. |
+| HomePod answers on port 7000 but the multicast path has lost it | Port open and a unicast mDNS query to the HomePod's own address answers (`airplay_service_unicast_resolved` is 1), but the multicast query from the wired LAN (`airplay_service_resolved`) fails. Seen 2026-09-24 on 5 GHz clients of every access point, never on 2.4 GHz; the HomePod recovers on its own next announcement, and a phone may still list it from its cache. | None: recorded and charted. It was an alert until 2026-09-28, and fired most of the time for HomePods that could be played to. |
 | HomePod's AirPlay service is down | Neither the multicast nor the unicast mDNS query answers (both gauges 0), so this is the device, not the network path. | `HomePodAirPlayServiceGone` |
-| HomePod is on a distant mesh point, the wrong band, or the wrong SSID | `amplifi_client_info{ap_name,band,network}` history on the WiFi dashboard. Since 2026-10-03 the HomePods live on a 2.4 GHz-only SSID (the router reports it as `network="Device specific network"`; the main SSID is `"User network"`), because HomePods on 5 GHz kept dropping out of the multicast path described above. A HomePod back on 5 GHz or on the main SSID means someone moved it. | None yet: recorded first, rule later. |
+| HomePod is on a distant access point or the wrong band | `unifi_tracked_client_info{ap_name,band}` history on the WiFi dashboard. On the AmpliFi the HomePods lived on a 2.4 GHz-only SSID from 2026-10-03, because HomePods on 5 GHz kept dropping out of the multicast path described above; on the Dream Router they are on the one SSID and choose their own band (2026-12-07: eight of nine on 5 GHz), and whether the multicast problem returns is what the two mDNS gauges are there to show. | None yet: recorded first, rule later. |
 | Is audio playing on this HomePod | `airplay_audio_playing`, read from the HomePod's own AirPlay record every poll; `homepod:audio_active` (recording rule) is the same with a missed poll bridged. Checked 2026-09-28 against what was audible, for AirPlay from an iPad and from a Mac, Apple Music playing on the HomePod, a HomePod following another, and white noise from a Home scene: every start, stop, and pause showed at the next reading of the record (readings were 30 seconds apart). `airplay_playback_state_readable` is 0 for a HomePod that answers with a record the state cannot be read from; the exporter's log says what was wrong with it. | `HomePodPlaybackStateUnreadable`, for the monitoring going blind only; nothing alerts on what plays. |
 | Which HomePods are grouped | `airplay_group_info{group}`: HomePods in one group share the label. `airplay_group_leader` is 0 for a HomePod that follows another device. `homepod:session_state` (recording rule) combines `airplay_group_leader` with `homepod:audio_active` into one state per HomePod for the dashboard. A paused or stopped stream leaves the group in place, so a shared group does not by itself mean audio is playing. | None: recorded and charted. |
 | When did a stream stop, or a HomePod leave its group | `homepod:audio_ended` marks the evaluation where audio stopped, and `homepod:left_playing_group` the one where a HomePod was no longer in a group that kept playing (dashboard annotations). Seen 2026-09-28: one HomePod of eight went silent while the rest played on; it stayed on the WiFi with port 7000 open and answering queries, so nothing else showed it. A HomePod moved to another group on purpose is marked the same way, and so would be one whose whole group moved to a new session a poll after it did (not seen as of 2026-09-28). | None: recorded until a real incident says whether it needs one. |
-| How much a HomePod is downloading | `homepod:download_bits_per_second:rate1m` (recording rule), where the router reports byte counts. On 2026-09-28 it reported none for seven of the nine HomePods, which is why audio is not read from this. | None: charted. |
+| How much a HomePod is downloading | `homepod:download_bits_per_second:rate2m` (recording rule), from UnPoller's per-client byte counter. Audio is not read from this: the AirPlay record says it directly, and on the AmpliFi the byte counts were missing for most HomePods most of the time. | None: charted. |
 | A Hue light is not responding | `hue_zigbee_connectivity{status}`: one series per device and status, exactly one of them 1. `disconnected` is what a lamp switched off at the wall reads, so it is not alerted on until a week of data shows the baseline; `connectivity_issue` and `unidirectional_incoming` are the interesting ones; `pending_discovery` is a device the bridge is still finding. `hue_bridge_zigbee_channel` against the 2.4 GHz WiFi channels says whether interference is plausible (Zigbee 11, 15 and 20 overlap WiFi 1, 6 and 11; 25 is mostly clear). | None yet: recorded first, rule later. |
 | A Hue battery is running down | `hue_device_battery_ratio` (charge, 0 to 1) and `hue_device_battery_state{state}` (the bridge's own normal, low or critical, one-hot), for every battery-powered device: sensors, dimmers and buttons. | `HueDeviceBatteryCritical` (the bridge calls it critical for an hour); low is on the dashboard only. |
 | The Hue bridge is unreachable, or its address moved | `hue_up` is 0 and `hue_scrape_errors_total{stage}` says why: `address` (no source of the device address inventory has seen it), `tls` (not the bridge's certificate), `login` (the key was rejected), `fetch`, `parse`. `hue_bridge_address_info` records the address it was reached at over time. | `HueScrapeFailing` |
@@ -133,18 +140,19 @@ down a column is the diagnosis; the last column is the rule that says so.
 | The bridge's cloud link is down | `hue_bridge_internet_connected{service}` for internet, remote access, time and software updates; matters for out-of-home control and updates, not for HomeKit or the Hue app on the LAN. | None: recorded. |
 | A HomeKit accessory was reset or dropped from the Home | `homekit_accessory_paired` is 0 while `homekit_accessory_present` is 1: the accessory's own announcement says no controller is paired with it. Only an accessory that was paired within the last thirty days alerts: one that advertises HomeKit but was never added to the Home (a camera used only through its own app) is a choice. After thirty days unpaired the alert ends by itself, and an accessory that comes back from a reset under a new name has no paired history, so it never alerts. | `HomeKitAccessoryUnpaired` |
 | Which HomeKit accessories are on the LAN, and since when | `homekit_accessory_info`, `homekit_accessory_present`, `homekit_accessory_last_seen_timestamp_seconds`, `homekit_accessory_config_number`, from their `_hap._tcp` announcements, read passively (so a disappearance shows only once the record's 75-minute TTL runs out). This is the view a HomeKit home hub has of every accessory, Hue or not. The `device` label is what the device address inventory calls the device at the announced address: a tracked client's name (the HomePod sensors come out as their HomePods), else the router's name for it, which is whatever the device is called in the AmpliFi app, so naming a plug or camera there labels it here. | None: recorded, as context for a Hue "no response" (was the hub there, did other accessories drop too). |
-| A mesh point has dropped out | `amplifi_mesh_point_online` is 0 (the router keeps listing a lost mesh point as offline), or a mesh point seen in the last week is no longer listed at all. `_rssi_min_dbm` and the backhaul band show degradation beforehand. | `MeshPointOffline`, `MeshPointMissing` |
-| A mesh point keeps re-joining the mesh | `increase(amplifi_mesh_point_connections_total[1h])` and `amplifi_mesh_point_last_disconnected_age_seconds` (absent for a mesh point that has not dropped out since the router booted, as seen after the 2026-10-30 reboot); the first night showed one mesh point re-joining ~15 times a day on a 2.4 GHz backhaul, and the last days of October 15-37 times a day on one. | `MeshPointBackhaulFlapping` (three or more re-joins in an hour: the extrapolated `increase` reads above three). |
-| How the mesh is wired up | `amplifi_mesh_point_info{uplink,level,backhaul_band}`: each mesh point's backhaul band and whether it hangs off the router (level 2) or is daisy-chained through another mesh point (level 3). Both changed after the first reboots. | `MeshPointBackhaulOn24GHz` (an hour on 2.4 GHz; see below). Daisy-chaining alone is not alerted on. |
-| A mesh point's backhaul is slow | `ping_rtt_mean_seconds` for the mesh point's own address: about 2 ms on a healthy 5 GHz backhaul, tens of milliseconds on a 2.4 GHz one or a daisy chain through a bad link, and every client behind it pays the same. | `MeshPointBackhaulSlow` (mean above 20 ms over 30 minutes, for 30 minutes). |
+| A UniFi device has dropped out | `unifi_device_online` is 0 (the application keeps listing a device it has lost), or a device seen in the last week is no longer listed at all. | `UniFiDeviceOffline`, `UniFiDeviceMissing` |
+| An access point's wireless uplink is weakening | `unifi_device_uplink_signal_dbm` and the two `unifi_device_uplink_*_link_bits_per_second` rates: about -62 dBm and 430-580 Mbit/s where the Express 7 was placed (2026-12-07). The application exposes no count of re-connections, so an uplink that keeps dropping shows only as `unifi_device_online` going to 0. | `AccessPointUplinkWeak` (mean below -72 dBm over 30 minutes, for 30 minutes; a first estimate). |
+| How the access points are connected | `unifi_device_info{uplink_type,uplink_band,uplink_name}`: cable or wireless, and for a wireless uplink its band and the device it goes to. | `AccessPointUplinkOn24GHz` (an hour on 2.4 GHz; see below). |
+| An access point's uplink is slow | `ping_rtt_mean_seconds` for the access point's own address: about 3 ms on a healthy 5 GHz uplink, and every client behind it pays the same. | `AccessPointUplinkSlow` (mean above 20 ms over 30 minutes, for 30 minutes). |
 | The internet is bad | Loss, round trip, or jitter to the public anchor (`ping_*{target="1.1.1.1"}`). | `WanPacketLoss`, `WanLatencyHigh`, `WanJitterHigh` |
-| Where the internet is bad | The first hop to show it, in order: router LAN, router WAN, gateway LAN, gateway static IP, Comcast's resolver, public anchors (the layered ping panel). | Covered by the three above. |
+| Where the internet is bad | The first hop to show it, in order: router LAN, gateway LAN, gateway static IP, Comcast's resolver, public anchors (the layered ping panel). | Covered by the three above. |
 | The cable line, not the router | DOCSIS SNR, receive power, uncorrectable codewords, and `gateway_internet_active`; these persist through a reboot, a router fault does not. | `DocsisSnrLow`, `DocsisPowerOutOfRange`, `DocsisUncorrectableCodewords*`, `GatewayInternetInactive` |
-| Something rebooted (or was power cycled) | Uptime under ten minutes for the router, a mesh point, or the gateway; correlate with the rows above. | `AmpliFiRebooted`, `MeshPointRebooted`, `GatewayRebooted` |
-| The WAN link is saturated | `amplifi_wan_*_bits_per_second` and `node_network_*_bytes_total{device="br-wan"}` against the latency panels. | None: dashboard only. |
+| Something rebooted (or was power cycled) | Uptime under ten minutes for the router, an access point, or the gateway; correlate with the rows above. | `UniFiDeviceRebooted`, `GatewayRebooted` |
+| The WAN link is saturated | `unpoller_device_wan_*_rate_bytes` and `node_network_*_bytes_total{device="br-wan"}` against the latency panels. | None: dashboard only. |
 | Prometheus cannot reach an exporter | `up` is 0 for the job. | `CollectorDown` |
-| An exporter runs but cannot read its device | `<name>_up` is 0 and `<name>_scrape_errors_total{stage}` names the step (login, fetch, tls, parse, write, resolve, read, arp). | `AmpliFiScrapeFailing`, `GatewayScrapeFailing`, `AirPlayProbeFailing`, `LanDiscoveryFailing` |
-| One source of device addresses has stopped | `device_address_source_last_write_timestamp_seconds{source}` stops advancing; the other sources carry on, so nothing else changes until a device moves. The router source's failure is already `AmpliFiScrapeFailing`, so only the two sources inside the LAN discovery exporter alert here. | `DeviceAddressSourceStale` |
+| An exporter runs but cannot read its device | `<name>_up` is 0 and `<name>_scrape_errors_total{stage}` names the step (login, fetch, tls, parse, write, resolve, read, arp). | `UniFiScrapeFailing`, `GatewayScrapeFailing`, `AirPlayProbeFailing`, `LanDiscoveryFailing` |
+| UnPoller runs but has stopped reading the router | It answers scrapes from its last good reading, so its series do not end; `unpoller_prometheus_cache_age_seconds` says how old that reading is. | `UnPollerReadingStale` |
+| One source of device addresses has stopped | `device_address_source_last_write_timestamp_seconds{source}` stops advancing; the other sources carry on, so nothing else changes until a device moves. The router source's failure is already `UniFiScrapeFailing`, so only the two sources inside the LAN discovery exporter alert here. | `DeviceAddressSourceStale` |
 | The WAN probe itself has gone missing | `absent()` of the anchor's ping series, without which the three WAN rules would be silent. | `WanProbeMissing` |
 | Alerts are not being delivered | Alertmanager's failed-notification counter, or Prometheus seeing no Alertmanager. | `AlertmanagerNotificationsFailing`, `PrometheusAlertmanagerUnreachable` |
 | The offsite backup is not happening | `offsite_backups_*` gauges from the `offsite_backups` role. | `OffsiteBackupStale`, `OffsiteBackupFailed`, `OffsiteBackupMetricsMissing` |
@@ -195,11 +203,18 @@ fits". It is deliberately not backed up.
   and whose common name must be the bridge id, so a device merely holding the bridge's address never
   sees it; the exporter keeps the key out of every log line and exception. The bridge is identified by
   its MAC, which is a household device identifier and so lives in the vault with the tracked clients.
-- The AmpliFi password is the router's only admin credential; compromise of
-  `/opt/monitoring/amplifi-credentials.env` equals control of the LAN. Each device scraper receives
-  only its own device's credentials file, and the host-network AirPlay probe receives none. The
-  AmpliFi UI is plain HTTP, so the password crosses the LAN in cleartext on each login (roughly once
-  per session expiry).
+- The Dream Router is read with a local account of its own that can view and change nothing
+  (`/opt/monitoring/unifi-credentials.env`, root-only, handed to UnPoller and the UniFi scraper alone),
+  so its compromise exposes what the two read: every device's name, address and traffic counts. Each
+  device scraper receives only its own device's credentials file, and the host-network AirPlay probe
+  receives none.
+- The Dream Router's certificate is self-signed and names no address, so both readers pin the exact
+  certificate, fetched at deploy time and recorded in `/opt/monitoring/unifi_tls_certificate.pem`:
+  UnPoller is given the file and the UniFi scraper its SHA-256 fingerprint. If the router is
+  unreachable during a deploy the previous certificate is kept, and the deploy output says so, as it
+  does when the certificate changed and was re-pinned; with none recorded both idle rather than hand
+  the password to an unauthenticated peer. After a certificate change, re-run the role if `unifi_up`
+  stays 0.
 - The gateway is scraped over HTTPS with its certificate (Comcast's, for `myrouter.io`, so it does not
   name the gateway's address) pinned by SHA-256 fingerprint, computed at deploy time and recorded in
   `/opt/monitoring/gateway_tls_fingerprint`; if the gateway is unreachable during a deploy the previous
@@ -216,14 +231,15 @@ fits". It is deliberately not backed up.
 ## Role Variables
 
 `defaults/main.yml` holds only the values shared between files (paths, the service user, the Docker
-network, ports, the gateway address, and the ping targets and settings) plus the image tags, so that
+network, ports, the gateway and router addresses, and the ping targets and settings) plus the image tags, so that
 upgrades happen in one place; everything used once, such as alert thresholds and polling intervals, is
 set in the template that uses it, with its reasoning alongside. The defaults are the production values;
 in the AWS test environment the templates blank the device hosts, substitute dummy credentials, and
 ping only the public anchors. The following must be set in the Ansible vault:
 
 ```yaml
-vault_amplifi_password: <AmpliFi router web UI password>
+vault_unifi_username: <a local, view-only account on the Dream Router, for monitoring alone>
+vault_unifi_password: <its password>
 vault_gateway_username: <Comcast gateway admin username>
 vault_gateway_password: <Comcast gateway admin password>
 vault_hue_bridge_mac: "aa:bb:cc:dd:ee:ff"
@@ -248,7 +264,7 @@ anything that may be switched off or that rotates its address.
 
 ## Adding or Changing a Tracked Device
 
-1. Find the device's MAC address (the AmpliFi app shows it; iOS devices may use a rotating private
+1. Find the device's MAC address (the UniFi app shows it; iOS devices may use a rotating private
    address per network, so prefer the Apple TV and HomePods for stable tracking).
 2. Add or edit its entry in `vault_monitoring_tracked_clients`.
 3. Deploy: `./ansible-playbook-wrapper site.yml --limit=eddings.justdavis.com --tags=monitoring`.
@@ -276,9 +292,9 @@ can no longer be read for its playback state; a tracked device expected online a
 no source has seen for three minutes, and an address source that stops writing; the Hue exporter unable
 to read the bridge for ten minutes, or the bridge calling a device's battery critical for an hour; a
 HomeKit accessory that was paired in the last thirty days announcing that no controller is paired with
-it; a mesh point offline or missing from the topology, on a 2.4 GHz backhaul for an hour, answering ping
-slowly for an hour, or re-joining the mesh three or more times in an hour; router, mesh point, or gateway
-reboots; collectors that stop working; the WAN probe series going missing; the offsite backup
+it; a UniFi device offline or missing from the application's list; an access point whose wireless
+uplink has been on 2.4 GHz for an hour, weak for an hour, or answering ping slowly for an hour; UnPoller
+going ten minutes without a fresh reading; router, access point, or gateway reboots; collectors that stop working; the WAN probe series going missing; the offsite backup
 (from the `offsite_backups` role's metrics file, read by node_exporter's textfile collector): no
 success for 36 hours, a failed run, or the metrics missing for an hour; and the alerting path itself:
 Prometheus losing Alertmanager, or Alertmanager failing to deliver to Slack or Discord (each of which
@@ -290,7 +306,7 @@ The downstream power rule alerts at the receiver's specified -15..+15 dBmV input
 uncorrectable codewords, which is a data point for Comcast rather than an alert. The template states the
 measured figures next to the value.
 
-There is intentionally no "HomePod on the wrong mesh point" alert yet: the data is recorded first, and a
+There is intentionally no "HomePod on the wrong access point" alert yet: the data is recorded first, and a
 rule can be added once the dashboards show what normal looks like.
 
 ## Custom Exporters
@@ -301,22 +317,24 @@ README (what they are, why they are custom, and how to develop them). Each expor
 `<name>_consecutive_failures` at all times, plus `<name>_scrape_errors_total{stage}` to say which step
 failed, and only serves device metrics from its last successful poll, so nothing goes stale silently.
 An exporter whose device host variable is blank (as in the AWS test environment) serves `<name>_up 0`
-and idles; the gateway exporter does the same when no certificate fingerprint was recorded (it never
-talks to an unauthenticated HTTPS peer). The AirPlay probe exits instead when its LAN address is not
+and idles; the gateway and UniFi exporters do the same when no certificate fingerprint was recorded
+(neither ever talks to an unauthenticated HTTPS peer). The AirPlay probe exits instead when its LAN address is not
 local to the host or mDNS cannot start, since both can be transient at boot and the container's
 restart policy retries.
 
-The AmpliFi client byte counters (`amplifi_client_{rx,tx}_bytes_total`) are one monotonic series per
-client, folded from the router's per-association counters, which restart at every roam or band switch
-and sit at 2^32-1 for hours when unavailable. The first version read those restarts as 32-bit wraps and
-credited a phone with 10 GB in a day (2026-09-24); `common/counters.py` documents the observed behaviour
-and the rules now applied. The `amplifi_client_{rx,tx}_link_bits_per_second` gauges are the negotiated
-PHY link rates, not throughput.
+UnPoller is not one of these: it is a third-party exporter the role runs unmodified, configured by
+`templates/unpoller.conf.j2`. Its series are named `unpoller_*` and are shaped differently from the
+custom exporters' in one way that matters to queries: a client's access point, channel and address are
+labels, so a client that roams starts a new series. Aggregate by `mac` (and take `rate()` per series
+before summing), and join to `unifi_tracked_client_info` on `mac` for the role's own names. When it
+cannot reach the router it keeps answering from its last reading (see `UnPollerReadingStale`). Support
+for a new UniFi Network release arrives in UnPoller's own releases, so a router update that breaks it is
+fixed by bumping `monitoring_unpoller_image`.
 
 The device address inventory (`common/device_addresses.py`) is how the probes learn each tracked
 device's address. Three producers each write their own file under `/opt/monitoring/shared/device-addresses/`
-and never read another's: the AmpliFi exporter writes the router's view (WiFi associations and the wired
-device directory), the LAN discovery exporter writes what mDNS announces and what the kernel's neighbour
+and never read another's: the UniFi exporter writes the router's view (the clients it lists as connected
+by WiFi or cable, where it has a live address for them), the LAN discovery exporter writes what mDNS announces and what the kernel's neighbour
 table holds. Each file keeps every (device, address) pair the producer has seen with first- and
 last-seen times, bounded to eight addresses per device and seven days. Consumers (the LAN discovery
 exporter for the target files, the AirPlay exporter for its unicast queries) collapse at time of use:
@@ -390,7 +408,11 @@ the stack restarts cleanly during a WAN outage.
   then.
 - The gateway's firmware does not populate the upstream channel table and its event log has no DOCSIS
   entries, so upstream signal levels and T3/T4 timeouts are not available.
-- AmpliFi reports client signal as a 0-100 quality figure, not dBm.
+- The UniFi application has no live address for a good share of connected WiFi clients (2026-12-07: 17
+  of 33), so the router source of the device address inventory covers only some devices; the neighbour
+  table and mDNS cover the rest.
+- UnPoller reports nothing about a wireless uplink (v5.12.0), which is why the UniFi exporter exists;
+  the classic API both read is unofficial, and a UniFi update can change it.
 - The passive mDNS browser can lag a device's disappearance by up to the record TTL; the active
   resolve is the signal alerts use. The `_raop._tcp` instance name carries a device-id prefix that is
   learned from passive discovery, so its resolved gauge stays 0 until the HomePod has announced once.
@@ -420,15 +442,12 @@ the stack restarts cleanly during a WAN outage.
   software install, which the v2 API does not expose; a rejected key is detected by the shape of
   the v1 answer. Battery levels are reported by the bridge only when a device wakes, so they update
   sporadically.
-- The router reports a client's byte counts as unavailable for long stretches (2026-09-28: the
-  download count of seven of the nine HomePods, for hours), so the download-rate series and
-  `homepod_traffic.py` cover only the HomePods that have counts at the time.
 
 ## Troubleshooting
 
 ```bash
 sudo systemctl status monitoring
-sudo docker compose -f /opt/monitoring/docker-compose.yml logs --tail=100 amplifi_exporter
+sudo docker compose -f /opt/monitoring/docker-compose.yml logs --tail=100 unifi_exporter unpoller
 curl -s http://127.0.0.1:9090/api/v1/targets | python3 -m json.tool | grep -E '"job"|"health"'
 # The device address inventory: which source last wrote, and which tracked devices have a fresh address.
 sudo ls -l /opt/monitoring/shared/device-addresses/

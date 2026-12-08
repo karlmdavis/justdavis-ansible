@@ -1,4 +1,4 @@
-# Image for the five justdavis monitoring exporters (amplifi-exporter, gateway-exporter,
+# Image for the five justdavis monitoring exporters (unifi-exporter, gateway-exporter,
 # airplay-exporter, lan-discovery-exporter, hue-exporter). One image, five entry points; Compose picks
 # the command per service.
 FROM python:3.13.13-slim-trixie
@@ -25,4 +25,4 @@ RUN groupadd --system exporter && useradd --system --gid exporter --no-create-ho
 USER exporter
 
 # Exec form so the Python process is PID 1 and receives SIGTERM directly.
-CMD ["amplifi-exporter"]
+CMD ["unifi-exporter"]

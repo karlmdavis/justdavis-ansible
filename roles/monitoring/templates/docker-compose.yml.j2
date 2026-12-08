@@ -114,17 +114,36 @@ services:
     volumes:
       - {{ monitoring_base_dir }}/blackbox:/config:ro
 
-  amplifi_exporter:
+  # The UniFi Network application on the Dream Router, as it comes: every client's signal, rates and
+  # traffic, every radio, the WAN. The image has its own healthcheck. It reads the console with the
+  # certificate the role recorded pinned; without one it is pointed at nothing and idles.
+  unpoller:
+    <<: *hardened
+    image: {{ monitoring_unpoller_image }}
+    user: "{{ monitoring_uid }}:{{ monitoring_gid }}"
+    env_file:
+      - unifi-credentials.env
+    volumes:
+      - {{ monitoring_base_dir }}/unpoller/up.conf:/etc/unpoller/up.conf:ro
+{% if (not is_test) and (monitoring_unifi_tls_fingerprint | default('') | trim | length > 0) %}
+      - {{ monitoring_base_dir }}/unifi_tls_certificate.pem:/etc/unpoller/console.pem:ro
+{% endif %}
+    # About 40 MB in use against this network (2026-12-07); a hard stop on a leak.
+    mem_limit: 256m
+
+  # What UnPoller lacks: each UniFi device's uplink, the tracked clients under the role's own names,
+  # and the console's view of every device's address for the device address inventory.
+  unifi_exporter:
     <<: *exporter
     env_file:
       - .env
-      - amplifi-credentials.env
+      - unifi-credentials.env
     command:
-      - amplifi-exporter
+      - unifi-exporter
     environment:
       MONITORING_LISTEN_ADDR: 0.0.0.0
-      MONITORING_AMPLIFI_PORT: "{{ monitoring_amplifi_exporter_port }}"
-    # Writable: the exporter records the router's view of every device's address in
+      MONITORING_UNIFI_PORT: "{{ monitoring_unifi_exporter_port }}"
+    # Writable: the exporter records the console's view of every device's address in
     # shared/device-addresses/router.json.
     volumes:
       - {{ monitoring_base_dir }}/shared:/shared
@@ -133,7 +152,7 @@ services:
         - CMD-SHELL
         - >-
           python -c "import urllib.request as u;
-          u.urlopen('http://127.0.0.1:{{ monitoring_amplifi_exporter_port }}/metrics', timeout=3)"
+          u.urlopen('http://127.0.0.1:{{ monitoring_unifi_exporter_port }}/metrics', timeout=3)"
       interval: 60s
       timeout: 5s
       retries: 3

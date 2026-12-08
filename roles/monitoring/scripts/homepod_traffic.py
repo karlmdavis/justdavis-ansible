@@ -15,11 +15,11 @@ For whether audio was playing at all, and which HomePods were grouped, read the 
 
 WHAT IT DOES
 
-Reads how much each HomePod downloaded, which the router counts per WiFi client and Prometheus keeps.
-Audio arriving at a HomePod shows as a steady download. The rate alone does not prove audio, and
-its absence does not prove silence (2026-09-28): the router reported no byte counts at all for
-seven of the nine HomePods, and two silent HomePods read 50 and 66 kbit/s while their group
-re-formed.
+Reads how much each HomePod downloaded, which the router counts per WiFi client, UnPoller exports and
+Prometheus keeps (from 2026-12-07, when the Dream Router replaced the AmpliFi; the AmpliFi's counters
+before that are under other series names this script no longer reads). Audio arriving at a HomePod
+shows as a steady download. The rate alone does not prove audio (2026-09-28: two silent HomePods read
+50 and 66 kbit/s while their group re-formed).
 
 HOW TO RUN IT
 
@@ -74,10 +74,12 @@ import urllib.request
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-# `rx` is what the client received: its download. Summed by name so a roam between access points, which
-# splits nothing today but did split the raw counters' history, cannot hide part of the stream.
+# The router counts from the access point's side, so its transmit counter is the client's download.
+# UnPoller's series carry the access point as a label, so a roam starts a new series: the rate is taken
+# per series and summed by the tracked name (joined by MAC), so a roam cannot hide part of the stream.
 DOWNLOAD_KBIT_PER_SECOND = (
-    'sum by (name) (rate(amplifi_client_rx_bytes_total{{kind="homepod"{extra}}}[{window}])) * 8 / 1000'
+    "sum by (name) (rate(unpoller_client_transmit_bytes_total[{window}])"
+    ' * on (mac) group_left (name) unifi_tracked_client_connected{{kind="homepod"{extra}}}) * 8 / 1000'
 )
 BUCKET_SECONDS = 300
 SHAPE_STEP_SECONDS = 30
@@ -169,7 +171,7 @@ def print_runs(base_url: str, hours: float, threshold: float) -> None:
 
 
 def print_shape(base_url: str, name: str, start: float, end: float) -> None:
-    expr = DOWNLOAD_KBIT_PER_SECOND.format(extra=f", name={promql_string(name)}", window="1m")
+    expr = DOWNLOAD_KBIT_PER_SECOND.format(extra=f", name={promql_string(name)}", window="2m")
     result = query_range(base_url, expr, start, end, SHAPE_STEP_SECONDS)
     values = [value for _, value in result[0].values] if result else []
     window = f"{utc(start, '%Y-%m-%d %H:%M')} to {utc(end, '%Y-%m-%d %H:%M')} UTC"

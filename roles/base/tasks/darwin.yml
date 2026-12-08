@@ -1,0 +1,61 @@
+---
+
+# macOS keeps three separate names: `ComputerName` (shown in the UI), `LocalHostName` (Bonjour), and
+# `HostName` (what `hostname` prints). A fresh Mac has no `HostName` at all, so a failed read just means
+# "not set yet".
+- name: Read Host Names
+  ansible.builtin.command:
+    cmd: "/usr/sbin/scutil --get {{ item }}"
+  loop:
+    - ComputerName
+    - LocalHostName
+    - HostName
+  register: base_darwin_host_names
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Configure Host Names
+  ansible.builtin.command:
+    cmd: "/usr/sbin/scutil --set {{ item.item }} {{ base_darwin_hostname }}"
+  loop: "{{ base_darwin_host_names.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout != base_darwin_hostname
+  changed_when: true
+  become: true
+
+# Sets the timezone through `systemsetup`.
+- name: Configure Timezone
+  community.general.timezone:
+    name: "{{ base_timezone }}"
+  become: true
+
+- name: Read Power Settings
+  ansible.builtin.command:
+    cmd: /usr/bin/pmset -g
+  register: base_darwin_pmset
+  changed_when: false
+  check_mode: false
+
+# Each setting appears in the `pmset -g` output as its name followed by its value, so a setting is only
+# written when that pair is missing.
+- name: Configure Power Settings
+  ansible.builtin.command:
+    cmd: "/usr/bin/pmset -a {{ item.key }} {{ item.value }}"
+  loop: "{{ base_darwin_power_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: >-
+    base_darwin_pmset.stdout is not
+    search('^\s*' ~ item.key ~ '\s+' ~ item.value ~ '(\s|$)', multiline=True)
+  changed_when: true
+  become: true
+
+- name: Verify Host Name
+  ansible.builtin.command:
+    cmd: /usr/sbin/scutil --get LocalHostName
+  register: base_darwin_local_host_name
+  failed_when: base_darwin_local_host_name.stdout != base_darwin_hostname
+  changed_when: false
+  tags: test

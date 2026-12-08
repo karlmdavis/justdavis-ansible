@@ -1,0 +1,7 @@
+---
+##
+# Host-specific configuration for `wilson`, the Mac mini that runs Karl's always-on agents.
+##
+
+# Scheduled agent jobs (morning notes and so on) are written in local time.
+base_timezone: America/New_York

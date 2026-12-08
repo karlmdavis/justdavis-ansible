@@ -29,7 +29,7 @@ The primary server (`eddings.justdavis.com`) hosts multiple services including:
 
 ### Role-Based Architecture
 The codebase uses Ansible roles in `/roles/` for modular configuration:
-- `base`: Common system configuration for all hosts
+- `base`: Common system configuration for all hosts, split by platform (`tasks/linux.yml`, `tasks/darwin.yml`)
 - `auth_client`: Authentication client setup (SSSD, LDAP)
 - `eddings_networking`: Network configuration specific to main server
 - `workstation_apps`: Desktop application setup
@@ -99,7 +99,7 @@ This ensures reproducible environments and prevents polluting the system Python 
 ## Configuration Management
 
 ### Inventory Structure
-- `hosts`: Production inventory with eddings server and workstation groups
+- `hosts`: Production inventory with eddings server, plus the `workstations` and `macs` groups
 - `test/hosts-test`: Generated dynamically for AWS test instances
 - `group_vars/all/`: Variables shared across all hosts
 - `host_vars/`: Host-specific variable overrides
@@ -193,6 +193,16 @@ git status --untracked-files=all
 - AWS is used primarily for testing infrastructure, not production services
 - Keep AWS costs minimal by ensuring test teardown works properly
 - Test instances should be ephemeral and automatically cleaned up
+
+### Supporting More Than One Platform
+
+- A role's name says what it does, not which platform it is for: don't create `mac_*` or `linux_*` twins.
+- When a role supports more than one platform, give each its own task file (`tasks/linux.yml`,
+  `tasks/darwin.yml`) and have `tasks/main.yml` import each one under a single `ansible_system` condition.
+  Don't scatter platform conditions over individual tasks.
+- Plays decide which hosts get a role at all. Linux-only roles belong in plays that target `all:!macs`.
+- The `Configure Macs` play does not set `become`, because Homebrew refuses to run as root. Mac tasks that
+  need root set `become: true` themselves.
 
 ## Important Notes
 

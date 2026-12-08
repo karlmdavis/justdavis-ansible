@@ -1,0 +1,34 @@
+---
+
+# Did you know Homebrew is a perfectly cromulent option for dev tools on Linux?
+# Me either, but it is!
+- name: Install Homebrew
+  ansible.builtin.shell:
+    cmd: >
+      /bin/bash -c "$(curl -fsSL
+      https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    creates: "{{ homebrew_prefix }}/bin/brew"
+  environment:
+    NONINTERACTIVE: "1"
+  become_user: "{{ homebrew_user }}"
+  become: true
+
+- name: Configure Homebrew in Bash Profile
+  ansible.builtin.copy:
+    dest: /etc/profile.d/homebrew.sh
+    content: |
+      ##
+      # This script configures Homebrew for all users on the system.
+      #
+      # Note: For login shells, Bash will source `/etc/profile`, which in turn sources all scripts in
+      # `/etc/profile.d/`, including this one.
+      ##
+
+      # Homebrew shellenv setup for all users
+      if [ -x {{ homebrew_prefix }}/bin/brew ]; then
+        eval "$({{ homebrew_prefix }}/bin/brew shellenv)"
+      fi
+    owner: root
+    group: root
+    mode: u=rw,g=r,o=r
+  become: true

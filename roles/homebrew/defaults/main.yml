@@ -1,0 +1,21 @@
+---
+##
+# Default variables for the homebrew role.
+##
+
+# Where Homebrew lives. These are Homebrew's own defaults for each platform, and the only locations that
+# its prebuilt packages support.
+homebrew_prefix: "{{ '/opt/homebrew' if ansible_system == 'Darwin' else '/home/linuxbrew/.linuxbrew' }}"
+
+# The user that owns the Homebrew installation and runs `brew`, which refuses to run as root.
+homebrew_user: "{{ ansible_user_id }}"
+
+# Third-party taps to trust and add, e.g. `keith/formulae`.
+homebrew_taps: []
+
+# Formulae to install. Those from a third-party tap must be fully qualified, e.g.
+# `keith/formulae/reminders-cli`.
+homebrew_formulae: []
+
+# Casks (applications) to install. Only supported on macOS.
+homebrew_casks: []

@@ -46,42 +46,12 @@
   loop: "{{ user_karl_ssh_keys }}"
   when: user_karl_ssh_keys | length > 0
 
-# Did you know Homebrew is a perfectly cromulent option for dev tools on Linux?
-# Me either, but it is!
-- name: Install Homebrew
-  ansible.builtin.shell:
-    cmd: >
-      /bin/bash -c "$(curl -fsSL
-      https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-    creates: /home/linuxbrew/.linuxbrew/bin/brew
-  environment:
-    NONINTERACTIVE: "1"
-  become_user: "{{ user_karl_target_user }}"
-  become: true
-
-- name: Define Homebrew Path for Later Tasks
-  ansible.builtin.set_fact:
-    brew_prefix: /home/linuxbrew/.linuxbrew
-
-- name: Configure Homebrew in Bash Profile
-  ansible.builtin.copy:
-    dest: /etc/profile.d/homebrew.sh
-    content: |
-      ##
-      # This script configures Homebrew for all users on the system.
-      #
-      # Note: For login shells, Bash will source `/etc/profile`, which in turn sources all scripts in
-      # `/etc/profile.d/`, including this one.
-      ##
-
-      # Homebrew shellenv setup for all users
-      if [ -x {{ brew_prefix }}/bin/brew ]; then
-        eval "$({{ brew_prefix }}/bin/brew shellenv)"
-      fi
-    owner: root
-    group: root
-    mode: u=rw,g=r,o=r
-  become: true
+# Homebrew is where chezmoi and most of the tools that the dotfiles expect come from.
+- name: Import role - homebrew
+  ansible.builtin.import_role:
+    name: homebrew
+  vars:
+    homebrew_user: "{{ user_karl_target_user }}"
 
 # Full path to `brew` is required for weird Ansible+sudo reasons,
 # see https://github.com/karlmdavis/justdavis-ansible/issues/66 for details.
@@ -89,7 +59,7 @@
   community.general.homebrew:
     name: chezmoi
     state: present
-    path: "{{ brew_prefix }}/bin"
+    path: "{{ homebrew_prefix }}/bin"
   become_user: "{{ user_karl_target_user }}"
   become: true
 
@@ -101,10 +71,10 @@
     executable: /bin/bash
     creates: "/home/{{ user_karl_target_user }}/.local/share/chezmoi"
   environment:
-    PATH: "{{ ansible_env.PATH }}:{{ brew_prefix }}/bin:{{ brew_prefix }}/sbin"
-    HOMEBREW_PREFIX: "{{ brew_prefix }}"
-    HOMEBREW_CELLAR: "{{ brew_prefix }}/Cellar"
-    HOMEBREW_REPOSITORY: "{{ brew_prefix }}"
+    PATH: "{{ ansible_env.PATH }}:{{ homebrew_prefix }}/bin:{{ homebrew_prefix }}/sbin"
+    HOMEBREW_PREFIX: "{{ homebrew_prefix }}"
+    HOMEBREW_CELLAR: "{{ homebrew_prefix }}/Cellar"
+    HOMEBREW_REPOSITORY: "{{ homebrew_prefix }}"
   become_user: "{{ user_karl_target_user }}"
   become: true
 
@@ -114,9 +84,9 @@
     # Just checking for an arbitrary file that should exist if chezmoi has been applied.
     creates: "/home/{{ user_karl_target_user }}/.config/zellij/config.kdl"
   environment:
-    PATH: "{{ ansible_env.PATH }}:{{ brew_prefix }}/bin:{{ brew_prefix }}/sbin"
-    HOMEBREW_PREFIX: "{{ brew_prefix }}"
-    HOMEBREW_CELLAR: "{{ brew_prefix }}/Cellar"
-    HOMEBREW_REPOSITORY: "{{ brew_prefix }}"
+    PATH: "{{ ansible_env.PATH }}:{{ homebrew_prefix }}/bin:{{ homebrew_prefix }}/sbin"
+    HOMEBREW_PREFIX: "{{ homebrew_prefix }}"
+    HOMEBREW_CELLAR: "{{ homebrew_prefix }}/Cellar"
+    HOMEBREW_REPOSITORY: "{{ homebrew_prefix }}"
   become_user: "{{ user_karl_target_user }}"
   become: true

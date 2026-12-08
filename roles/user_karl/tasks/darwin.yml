@@ -1,0 +1,11 @@
+---
+
+# On a Mac the account is created by the macOS setup assistant, and it's the account that Ansible
+# connects as: there is no separate admin user to create it from, and no passwordless `sudo` to grant.
+- name: Require Target User to Be the Connecting User
+  ansible.builtin.assert:
+    that: user_karl_target_user == ansible_user_id
+    fail_msg: >-
+      On macOS this role can only configure the user that Ansible connects as ({{ ansible_user_id }}),
+      but user_karl_target_user is {{ user_karl_target_user }}.
+    quiet: true

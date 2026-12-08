@@ -5,11 +5,12 @@ The actual username it gets applied for is configurable to allow it to be used f
 
 ## Features
 
-- Creates user home directories via LDAP integration
+- Creates user home directories via LDAP integration (Linux)
 - Configures SSH access with authorized keys
-- Installs Homebrew package manager for Linux development tools
+- Makes Homebrew available, through the `homebrew` role
 - Sets up chezmoi for dotfiles management and deployment
-- Configures passwordless sudo access for development convenience
+- Configures passwordless sudo access for development convenience (Linux)
+- Supports macOS, where it configures the existing account that Ansible connects as
 - Multi-user support with variable-driven configuration
 
 ## Dotfiles Integration
@@ -22,7 +23,8 @@ The role integrates with the `karlmdavis` dotfiles repository:
 
 ## Requirements
 
-- LDAP/Kerberos integration (user must exist in directory).
+- On Linux: LDAP/Kerberos integration (user must exist in directory).
+- On macOS: Homebrew already installed, and `user_karl_target_user` set to the connecting user.
 - Internet access for Homebrew and chezmoi installation.
 - Target user's dotfiles repository (currently: `karlmdavis`).
 
@@ -33,7 +35,9 @@ The role integrates with the `karlmdavis` dotfiles repository:
 - `user_karl_target_user`: Target username (default: `karl`).
 - `user_karl_ssh_keys`: SSH public keys (default: `ssh_keys_karl_public`).
 
-Note: Home directory is automatically built as `/home/<username>`.
+- `user_karl_apply_dotfiles`: Whether to run `chezmoi apply` (default: `true`).
+
+Note: Home directory is automatically built as `/home/<username>` (`/Users/<username>` on macOS).
 
 ## Usage
 

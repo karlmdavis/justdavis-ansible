@@ -31,7 +31,7 @@ class LanDiscoverySnapshot:
     targets: tuple[TargetInfo, ...]
     tracked: tuple[TrackedAddressState, ...]
     source_written_at: Mapping[Source, float | None]
-    # The sources this exporter itself runs (mdns, arp); the router source is the AmpliFi exporter's.
+    # The sources this exporter itself runs (mdns, arp); the router source is the UniFi exporter's.
     enabled_sources: frozenset[str]
 
 

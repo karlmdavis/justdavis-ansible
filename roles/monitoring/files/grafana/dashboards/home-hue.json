@@ -707,7 +707,7 @@
     {
       "id": 14,
       "type": "table",
-      "title": "HomeKit accessories on the LAN (presence from their mDNS announcements; Device is the address inventory's name for the device at that address: a tracked client, else the router's name, which the AmpliFi app can set)",
+      "title": "HomeKit accessories on the LAN (presence from their mDNS announcements; Device is the address inventory's name for the device at that address: a tracked client, else the router's name, which the UniFi app can set)",
       "gridPos": {
         "h": 9,
         "w": 24,

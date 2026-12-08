@@ -1,0 +1,93 @@
+---
+# Records the UniFi console's TLS certificate, for UnPoller and the unifi exporter to pin.
+#
+# The Dream Router serves HTTPS with a self-signed certificate that names no address, so neither reader
+# can verify it the usual way. Both pin the exact certificate instead: UnPoller is given the certificate
+# file, and the unifi exporter its SHA-256 fingerprint. The certificate is fetched here at deploy time
+# and recorded on the server. A console that is rebooting must not abort the deploy: the previously
+# recorded certificate keeps both readers working, and without one they idle rather than hand the
+# account's password to an unauthenticated HTTPS peer. Re-run the role after the certificate changes
+# (a factory reset; possibly a UniFi OS update) if `unifi_up` drops to 0 with a TLS error.
+#
+# Sets `monitoring_unifi_tls_fingerprint` (possibly empty) for the environment file, the UnPoller
+# configuration and the Compose file.
+
+- name: Fetch UniFi Console TLS Certificate
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      timeout 15 openssl s_client -connect {{ (monitoring_unifi_host ~ ':443') | quote }}
+      </dev/null 2>/dev/null | openssl x509 -outform PEM
+    executable: /bin/bash
+  register: monitoring_unifi_cert
+  changed_when: false
+  failed_when: false
+  when: not is_test and monitoring_unifi_host | length > 0 and not ansible_check_mode
+
+- name: Read Previously Recorded UniFi Console TLS Certificate
+  ansible.builtin.slurp:
+    src: "{{ monitoring_base_dir }}/unifi_tls_certificate.pem"
+  register: monitoring_unifi_certificate_file
+  failed_when: false
+  become: true
+
+- name: Set UniFi Console TLS Certificate
+  ansible.builtin.set_fact:
+    monitoring_unifi_tls_certificate_recorded: >-
+      {{ monitoring_unifi_certificate_file.content | b64decode | trim
+         if monitoring_unifi_certificate_file.content is defined else '' }}
+    monitoring_unifi_tls_certificate_fetched: >-
+      {{ monitoring_unifi_cert.stdout | default('') | trim
+         if (monitoring_unifi_cert.rc | default(1)) == 0 else '' }}
+
+- name: Set UniFi Console TLS Certificate to Use
+  ansible.builtin.set_fact:
+    monitoring_unifi_tls_certificate: >-
+      {{ monitoring_unifi_tls_certificate_fetched or monitoring_unifi_tls_certificate_recorded }}
+
+# Say what happened, since a green deploy would otherwise hide it: the console did not answer and the
+# old certificate is reused; there is no certificate at all (both readers idle); or the certificate
+# changed and is re-pinned (expected after a factory reset, otherwise worth a look, since this is the
+# trust-on-first-use moment).
+- name: Report UniFi Console TLS Certificate Outcome
+  ansible.builtin.debug:
+    msg: >-
+      {% if not fetched and recorded %}UniFi console {{ monitoring_unifi_host }} did not answer; keeping
+      the previously recorded certificate.
+      {% elif not fetched %}UniFi console {{ monitoring_unifi_host }} did not answer and no certificate
+      is recorded; UnPoller and the unifi exporter will idle until a deploy can reach it.
+      {% else %}WARNING: the UniFi console's certificate changed and is being re-pinned.{% endif %}
+  vars:
+    fetched: "{{ monitoring_unifi_tls_certificate_fetched }}"
+    recorded: "{{ monitoring_unifi_tls_certificate_recorded }}"
+  when:
+    - not is_test
+    - not fetched or (recorded and fetched != recorded)
+
+# World-readable: a certificate is public, and UnPoller reads it as the unprivileged service user.
+- name: Record UniFi Console TLS Certificate
+  ansible.builtin.copy:
+    content: "{{ monitoring_unifi_tls_certificate }}\n"
+    dest: "{{ monitoring_base_dir }}/unifi_tls_certificate.pem"
+    owner: root
+    group: root
+    mode: 'u=rw,g=r,o=r'
+  become: true
+  when: monitoring_unifi_tls_certificate | length > 0
+  notify: Restart Monitoring
+
+# Output is `sha256 Fingerprint=AB:CD:...`. Computed from the certificate in use, so that the file
+# UnPoller pins and the fingerprint the exporter pins cannot disagree.
+- name: Compute UniFi Console TLS Fingerprint
+  ansible.builtin.command:
+    cmd: openssl x509 -noout -fingerprint -sha256
+    stdin: "{{ monitoring_unifi_tls_certificate }}"
+  register: monitoring_unifi_fingerprint_result
+  changed_when: false
+  check_mode: false
+  when: monitoring_unifi_tls_certificate | length > 0
+
+- name: Set UniFi Console TLS Fingerprint
+  ansible.builtin.set_fact:
+    monitoring_unifi_tls_fingerprint: >-
+      {{ (monitoring_unifi_fingerprint_result.stdout | default('')).partition('=')[2] | trim }}

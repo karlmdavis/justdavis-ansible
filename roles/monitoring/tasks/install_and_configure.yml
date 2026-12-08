@@ -5,7 +5,8 @@
 - name: Verify Vault Variables are Defined
   ansible.builtin.assert:
     that:
-      - vault_amplifi_password is defined
+      - vault_unifi_username is defined
+      - vault_unifi_password is defined
       - vault_gateway_username is defined
       - vault_gateway_password is defined
       - vault_grafana_admin_password is defined
@@ -18,7 +19,7 @@
   when: not is_test
 
 # Compose's env-file parser treats ` #` in an unquoted value as the start of a comment, which would
-# truncate the tracked-client JSON and stop the AmpliFi exporter from starting.
+# truncate the tracked-client JSON and stop the exporters that read it from starting.
 - name: Verify Tracked-Client Names Survive the Environment File
   ansible.builtin.assert:
     that:
@@ -56,6 +57,7 @@
     - "{{ monitoring_base_dir }}/prometheus"
     - "{{ monitoring_base_dir }}/alertmanager"
     - "{{ monitoring_base_dir }}/blackbox"
+    - "{{ monitoring_base_dir }}/unpoller"
     - "{{ monitoring_base_dir }}/grafana"
     - "{{ monitoring_base_dir }}/grafana/provisioning"
     - "{{ monitoring_base_dir }}/grafana/provisioning/datasources"
@@ -142,6 +144,11 @@
 - name: Determine Gateway TLS Fingerprint
   ansible.builtin.import_tasks: gateway_tls_fingerprint.yml
 
+# Sets `monitoring_unifi_tls_fingerprint` for the environment file, the UnPoller configuration and the
+# Compose file below.
+- name: Record UniFi Console TLS Certificate
+  ansible.builtin.import_tasks: unifi_tls_certificate.yml
+
 # Both files are read by `docker compose` as root; the device names and addresses in .env are kept
 # out of the run log for the same reason they are kept in the vault.
 - name: Create Environment File
@@ -164,7 +171,7 @@
     group: root
     mode: 'u=rw,g=,o='
   loop:
-    - amplifi-credentials.env
+    - unifi-credentials.env
     - gateway-credentials.env
     - hue-credentials.env
   become: true
@@ -244,6 +251,24 @@
       {{ monitoring_alertmanager_image }} check-config /tmp/alertmanager.yml
   become: true
   notify: Restart Monitoring
+
+# No validator: UnPoller has no check-only mode. The file holds no secrets.
+- name: Create UnPoller Configuration
+  ansible.builtin.template:
+    src: unpoller.conf.j2
+    dest: "{{ monitoring_base_dir }}/unpoller/up.conf"
+    owner: root
+    group: root
+    mode: 'u=rw,g=r,o=r'
+  become: true
+  notify: Restart Monitoring
+
+# The AmpliFi router's password, from before the Dream Router replaced it (2026-12-07).
+- name: Remove AmpliFi Credentials File
+  ansible.builtin.file:
+    path: "{{ monitoring_base_dir }}/amplifi-credentials.env"
+    state: absent
+  become: true
 
 - name: Create Blackbox Exporter Configuration
   ansible.builtin.template:

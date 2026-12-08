@@ -1,6 +1,6 @@
 """A small, hardened HTTP client used to talk to the router, the gateway and the Hue bridge.
 
-All requests carry a timeout and never follow redirects (the AmpliFi client only uses a redirect as a
+All requests carry a timeout and never follow redirects (a device client that meets one treats it as a
 "session expired" signal and never fetches its `Location`). Bodies are streamed with a size cap so a
 hung or misbehaving device cannot block the scrape thread forever or exhaust memory, and 4xx/5xx
 statuses raise `HttpStatusError` so an outage is reported as such rather than as a parse failure. The
@@ -56,6 +56,8 @@ class HttpClient(Protocol):
 
     def post(self, path: str, *, data: Mapping[str, str]) -> HttpResponse: ...
 
+    def post_json(self, path: str, *, payload: Mapping[str, object]) -> HttpResponse: ...
+
     def close_connections(self) -> None:
         """Drop any kept-alive connections; the next request opens a fresh one. Cookies survive."""
         ...
@@ -100,6 +102,9 @@ class RequestsHttpClient:
 
     def post(self, path: str, *, data: Mapping[str, str]) -> HttpResponse:
         return self._request("POST", path, data=data)
+
+    def post_json(self, path: str, *, payload: Mapping[str, object]) -> HttpResponse:
+        return self._request("POST", path, json=dict(payload))
 
     def close_connections(self) -> None:
         # requests' Session.close() empties the adapters' connection pools and nothing else: the

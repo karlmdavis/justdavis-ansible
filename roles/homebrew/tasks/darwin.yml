@@ -1,0 +1,17 @@
+---
+
+# Homebrew's installer needs `sudo`, but refuses to be run as root, and can't prompt for a password when
+# run unattended. On a Mac, where `sudo` always needs a password, that leaves no way to run it from here:
+# installing Homebrew is one of the manual bootstrap steps instead.
+- name: Check for Homebrew
+  ansible.builtin.stat:
+    path: "{{ homebrew_prefix }}/bin/brew"
+  register: homebrew_darwin_brew
+
+- name: Require Homebrew
+  ansible.builtin.assert:
+    that: homebrew_darwin_brew.stat.exists
+    fail_msg: >-
+      Homebrew is not installed at {{ homebrew_prefix }}. Install it by hand first: see the macOS section
+      of bootstrap/README.md.
+    quiet: true

@@ -120,14 +120,21 @@ against itself. It can be prepared as follows:
     $ xcode-select --install
     ```
 
-5. From the machine that will run Ansible, authorize your SSH key and verify the login:
+5. Install [Homebrew](https://brew.sh/), whose installer has to be run interactively because it prompts
+   for the `sudo` password:
+
+    ```
+    $ /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    ```
+
+6. From the machine that will run Ansible, authorize your SSH key and verify the login:
 
     ```
     $ ssh-copy-id karl@wilson.tail26736d.ts.net
     $ ssh karl@wilson.tail26736d.ts.net true
     ```
 
-6. Run the plays, supplying the `karl` user's password for the handful of tasks that need `sudo`:
+7. Run the plays, supplying the `karl` user's password for the handful of tasks that need `sudo`:
 
     ```
     $ ./ansible-playbook-wrapper site.yml --limit=macs --ask-become-pass

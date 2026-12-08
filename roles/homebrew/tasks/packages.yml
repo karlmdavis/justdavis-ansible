@@ -1,0 +1,62 @@
+---
+
+# Every task here runs as the user that owns Homebrew. Where that's already the connecting user (as on
+# the Macs), no privilege escalation is needed at all.
+
+# Homebrew 6.0+ refuses to load formulae from a third-party tap until that tap has been explicitly
+# trusted (see <https://docs.brew.sh/Tap-Trust>). Older Homebrew has no `trust` command, in which case
+# listing the trusted taps fails and there is nothing to do.
+- name: List Trusted Homebrew Taps
+  ansible.builtin.command:
+    cmd: "{{ homebrew_prefix }}/bin/brew trust --json v1"
+  register: homebrew_trusted
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  become: "{{ homebrew_user != ansible_user_id }}"
+  become_user: "{{ homebrew_user }}"
+  when: homebrew_taps | length > 0
+
+- name: Trust Homebrew Taps
+  ansible.builtin.command:
+    cmd: "{{ homebrew_prefix }}/bin/brew trust --tap {{ item }}"
+  loop: "{{ homebrew_taps }}"
+  when:
+    - homebrew_trusted.rc | default(1) == 0
+    - item not in (homebrew_trusted.stdout | from_json).taps
+  changed_when: true
+  become: "{{ homebrew_user != ansible_user_id }}"
+  become_user: "{{ homebrew_user }}"
+
+# Full path to `brew` is required for weird Ansible+sudo reasons,
+# see https://github.com/karlmdavis/justdavis-ansible/issues/66 for details.
+- name: Add Homebrew Taps
+  community.general.homebrew_tap:
+    name: "{{ homebrew_taps }}"
+    state: present
+    path: "{{ homebrew_prefix }}/bin"
+  become: "{{ homebrew_user != ansible_user_id }}"
+  become_user: "{{ homebrew_user }}"
+  when: homebrew_taps | length > 0
+
+- name: Install Homebrew Formulae
+  community.general.homebrew:
+    name: "{{ homebrew_formulae }}"
+    state: present
+    path: "{{ homebrew_prefix }}/bin"
+  become: "{{ homebrew_user != ansible_user_id }}"
+  become_user: "{{ homebrew_user }}"
+  when: homebrew_formulae | length > 0
+
+# Some casks run a package installer that needs `sudo`: the become password, if one was supplied, is
+# handed to Homebrew for that. An application that was already installed some other way is left alone.
+- name: Install Homebrew Casks
+  community.general.homebrew_cask:
+    name: "{{ homebrew_casks }}"
+    state: present
+    path: "{{ homebrew_prefix }}/bin"
+    accept_external_apps: true
+    sudo_password: "{{ ansible_become_password | default(omit) }}"
+  when:
+    - ansible_system == 'Darwin'
+    - homebrew_casks | length > 0

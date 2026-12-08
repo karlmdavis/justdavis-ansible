@@ -9,3 +9,7 @@ eddings.justdavis.com    ansible_host={{ ec2_eddings.instances[0].public_dns_nam
 
 [workstations]
 jordan-u.karlanderica.justdavis.com    ansible_host={{ ec2_jordan_u.instances[0].public_dns_name }} ansible_user=ubuntu ansible_python_interpreter=/usr/bin/python3 ec2_instance_id={{ ec2_jordan_u.instances[0].instance_id }}
+
+# Macs can't be provisioned in EC2: they're tested by a GitHub Actions workflow instead. The group is
+# declared (empty) here so that the playbook's host patterns still resolve.
+[macs]

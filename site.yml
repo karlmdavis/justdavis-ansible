@@ -87,8 +87,9 @@
       tags:
         - monitoring
 
-- name: Apply Common Configuration
-  hosts: all
+# Everything here is Linux-only; Macs are configured by their own play, below.
+- name: Apply Common Linux Configuration
+  hosts: all:!macs
   become: true
   gather_facts: true
   tasks:
@@ -115,6 +116,16 @@
   gather_facts: true
   tasks:
     # Note: don't have any workstation-only roles now/anymore. Might in the future.
+
+# Homebrew refuses to run as root, so this play does not escalate by default: the few tasks that need
+# root set `become: true` themselves. Run it with `--ask-become-pass`.
+- name: Configure Macs
+  hosts: macs
+  gather_facts: true
+  tasks:
+    - name: Import role - base
+      ansible.builtin.import_role:
+        name: base
 
 - name: Configure Development VM
   hosts: krout.karlanderica.justdavis.com

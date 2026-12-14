@@ -2,7 +2,7 @@
 # Automated review of every pull request by Claude Code, using the official `code-review` plugin (the same
 # skill as the local `/code-review` command). Findings are posted as inline comments on the offending
 # lines plus one summary comment; drafts and trivial PRs are skipped by the skill itself. Cribbed from the
-# working workflow in justdavis-family/justdavis, minus its label gate and sticky comment; see also
+# working workflow in karlmdavis/eddy, minus its label gate and sticky comment; see also
 # https://code.claude.com/docs/en/github-actions.
 #
 # Authentication is the repo secret `CLAUDE_CODE_OAUTH_TOKEN`, minted with `claude setup-token` (expires

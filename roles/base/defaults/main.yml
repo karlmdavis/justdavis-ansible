@@ -4,3 +4,14 @@
 # in local time: changing a server's timezone silently shifts every scheduled job. Workstations override
 # this in their group_vars.
 base_timezone: Etc/UTC
+
+# The name given to a Mac: its `ComputerName`, `LocalHostName` and `HostName` are all set to this.
+base_darwin_hostname: "{{ inventory_hostname_short }}"
+
+# Power management settings for Macs, as `pmset` names and values. The defaults suit an always-on,
+# headless machine: never sleep, come back up after a power cut, and wake for network access.
+base_darwin_power_settings:
+  sleep: 0
+  disksleep: 0
+  autorestart: 1
+  womp: 1

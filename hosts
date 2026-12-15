@@ -15,3 +15,10 @@ eddings.justdavis.com ansible_user=localuser ansible_host=eddings.karlanderica.j
 
 # Development VM running on eddings
 krout.karlanderica.justdavis.com ansible_user=localuser ansible_python_interpreter=/usr/bin/python3
+
+
+[macs]
+
+# Karl's Mac mini, which runs his always-on agents. Reached over Tailscale, as the Mac's own user:
+# there is no separate admin account, so run with `--ask-become-pass`.
+wilson.karlanderica.justdavis.com ansible_host=wilson.tail26736d.ts.net ansible_user=karl

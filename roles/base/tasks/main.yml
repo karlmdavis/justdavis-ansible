@@ -1,11 +1,11 @@
 ---
 
-- name: Import tasks - config.yml
-  ansible.builtin.import_tasks: config.yml
-- name: Import tasks - sensors.yml
-  ansible.builtin.import_tasks: sensors.yml
-  when: "'Microsoft' not in ansible_kernel"
+# This role is the common baseline for every managed host. Each platform's tasks live in their own file,
+# so that nothing here needs per-task platform conditions.
+- name: Import tasks - linux.yml
+  ansible.builtin.import_tasks: linux.yml
+  when: ansible_system == 'Linux'
 
-- name: Import tasks - test.yml
-  ansible.builtin.import_tasks: test.yml
-  tags: test
+- name: Import tasks - darwin.yml
+  ansible.builtin.import_tasks: darwin.yml
+  when: ansible_system == 'Darwin'

@@ -106,6 +106,40 @@ A clean Ubuntu 20.04 install on `brust` can be prepared to run the Ansible plays
 8. Create the `vault.password` file in the `justdavis-ansible.git` project/repo,
    containing the proper password for it.
 
+## Setup wilson on macOS
+
+A new Mac such as `wilson` is managed over SSH from another machine, rather than running the plays
+against itself. It can be prepared as follows:
+
+1. Complete the macOS setup assistant, naming the first (admin) user `karl`.
+2. Install Tailscale, sign in, and name the machine `wilson`.
+3. Enable **Remote Login** under *System Settings > General > Sharing*.
+4. Install the Xcode Command Line Tools, which provide the `python3` and `git` that Ansible needs:
+
+    ```
+    $ xcode-select --install
+    ```
+
+5. From the machine that will run Ansible, authorize your SSH key and verify the login:
+
+    ```
+    $ ssh-copy-id karl@wilson.tail26736d.ts.net
+    $ ssh karl@wilson.tail26736d.ts.net true
+    ```
+
+6. Run the plays, supplying the `karl` user's password for the handful of tasks that need `sudo`:
+
+    ```
+    $ ./ansible-playbook-wrapper site.yml --limit=macs --ask-become-pass
+    ```
+
+Notes:
+
+* There is no passwordless `sudo` on the Macs, and no separate admin account: almost every task runs as
+  the `karl` user, because Homebrew refuses to run as root.
+* The Macs can't be tested in AWS. They are covered by the `test-macos` GitHub Actions workflow instead,
+  which runs the same play against a hosted macOS runner.
+
 ## Setup brooks on WSL 1
 
 The Windows Subsystem for Linux (v1) environment on `brooks` can be bootstrapped as follows:

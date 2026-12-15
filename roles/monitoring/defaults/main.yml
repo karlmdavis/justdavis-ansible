@@ -1,7 +1,7 @@
 ---
 # Defaults for the monitoring role. A value is a variable here only when it is shared between files or
 # repeated many times within one, plus the image tags so that upgrades happen in one place. Everything
-# used once (alert thresholds, polling intervals, memory limits, the AmpliFi address, the Slack channel)
+# used once (alert thresholds, polling intervals, memory limits, the Slack channel)
 # is written where it is used, with its explanation alongside. The defaults are the production values:
 # the AWS test instance reuses the eddings hostname, and the templates blank the device hosts,
 # substitute dummy credentials, and ping only the public anchors there (`is_test`), so the exporters
@@ -32,6 +32,9 @@ monitoring_alertmanager_image: prom/alertmanager:v0.34.0
 monitoring_blackbox_image: prom/blackbox-exporter:v0.28.0
 monitoring_node_exporter_image: prom/node-exporter:v1.12.1
 monitoring_ping_exporter_image: czerwonk/ping_exporter:1.2.3
+# UnPoller reads the UniFi Network application on the Dream Router. Its support for a new Network
+# release arrives in its own releases, so bump this one when a router update breaks it.
+monitoring_unpoller_image: ghcr.io/unpoller/unpoller:v5.12.0
 # Built locally from roles/monitoring/files/exporters by the `Build Monitoring Exporters` handler.
 monitoring_exporters_image: justdavis-monitoring-exporters:local
 
@@ -44,15 +47,20 @@ monitoring_alertmanager_port: 9093
 monitoring_blackbox_port: 9115
 monitoring_node_exporter_port: 9100
 monitoring_ping_exporter_port: 9427
-monitoring_amplifi_exporter_port: 9801
+monitoring_unifi_exporter_port: 9801
 monitoring_gateway_exporter_port: 9802
 monitoring_airplay_exporter_port: 9803
 monitoring_lan_discovery_exporter_port: 9804
 monitoring_hue_exporter_port: 9805
+monitoring_unpoller_port: 9130
 
 # The Comcast gateway, whose TLS certificate the role fetches at deploy time and whose status page the
 # gateway exporter reads.
 monitoring_gateway_host: 10.1.10.1
+
+# The UniFi console (the Dream Router), whose TLS certificate the role fetches at deploy time and whose
+# Network application UnPoller and the unifi exporter read.
+monitoring_unifi_host: 10.0.0.1
 
 # Continuous ping settings (ping_exporter): one packet per second per target, loss and jitter over
 # a 60-sample window. Used by both the seeded targets file and the exporter that rewrites it.
@@ -66,10 +74,9 @@ monitoring_ping_history_size: 60
 # trouble as WAN trouble, which is why eddings_networking keeps the LAN lease's DNS servers from pulling
 # routes onto the LAN.
 monitoring_static_ping_targets:
-  # The AmpliFi router, LAN side.
+  # The Dream Router, LAN side. Its WAN side (96.86.32.141) is not here: it does not answer ping from
+  # outside its LAN.
   - 10.0.0.1
-  # The AmpliFi router, WAN side.
-  - 96.86.32.141
   # The Comcast gateway, LAN side.
   - 10.1.10.1
   # The Comcast gateway, static-IP side (eddings' default gateway).

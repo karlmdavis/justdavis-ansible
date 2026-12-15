@@ -68,7 +68,7 @@ CATEGORY_NAMES: dict[str, str] = {
     "36": "tv_streaming_stick",
 }
 # Given an announced address, the name the device address inventory has for the device there (a tracked
-# client's name, or the router's name for it, which is whatever it was called in the AmpliFi app); ""
+# client's name, or the router's name for it, which is whatever it was called in the UniFi app); ""
 # when nothing is known.
 DeviceNamer = Callable[[str], str]
 
@@ -89,7 +89,7 @@ class HapAccessory:
     present: bool
     # What the device address inventory calls the device at the announced address, or "". The
     # announcement's own instance name is often a factory label ("HomePodSensor 12345 ABCD"), while the
-    # inventory knows the tracked client's name, or the router's, which the AmpliFi app can set.
+    # inventory knows the tracked client's name, or the router's, which the UniFi app can set.
     device: str
 
 
@@ -212,7 +212,7 @@ class HomekitCollector(Collector):
             "A HomeKit accessory announced on the LAN: its pairing identity, model and category (from "
             "the last announcement heard), and `device`, what the device address inventory calls the "
             "device at the announced address (a tracked client's name, or the router's name for it, "
-            "which the AmpliFi app can set), or empty.",
+            "which the UniFi app can set), or empty.",
             labels=_LABELS,
         )
         present = GaugeMetricFamily(

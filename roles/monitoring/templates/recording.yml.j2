@@ -5,10 +5,10 @@
 {# What these rest on. Each HomePod's AirPlay record says whether audio is playing and which group the
    HomePod is in; the airplay exporter reads it every poll (the field meanings, and the 2026-09-28
    observations behind them, are in the exporter's airplay/state.py). Audio is not inferred from the
-   download rate: on 2026-09-28 the router reported no byte counts for seven of the nine HomePods, two
-   silent HomePods read 50 and 66 kbit/s while their group re-formed, and no rate shows which HomePods
-   are grouped. The rate is still recorded, as a second view for the HomePods that have one.
-   The rules are unit-tested by roles/monitoring/files/prometheus/recording_test.yml. #}
+   download rate: on 2026-09-28 the router (an AmpliFi then) reported no byte counts for seven of the nine
+   HomePods, two silent HomePods read 50 and 66 kbit/s while their group re-formed, and no rate shows which
+   HomePods are grouped. The rate is still recorded, as a second view for the HomePods that have one. The
+   rules are unit-tested by roles/monitoring/files/prometheus/recording_test.yml. #}
 groups:
   # Evaluated every 30 s, the same as the alert rules, so `offset 30s` below is exactly one evaluation
   # back. The exporter reads the records about every 30 s too, but not in step with evaluation, so two
@@ -55,7 +55,16 @@ groups:
           and on (name) airplay_group_info
           and on (group) (airplay_group_info * on (name) group_left () (airplay_audio_playing == 1))
 
-      # Download rate per HomePod, where the router reports byte counts for it. Summed by name, which
-      # leaves one series per HomePod with the name as its only label, like the rules above.
-      - record: homepod:download_bits_per_second:rate1m
-        expr: sum by (name) (rate(amplifi_client_rx_bytes_total{kind="homepod"}[1m])) * 8
+      # Download rate per HomePod, from UnPoller's per-client byte counter, named by the unifi exporter's
+      # tracked-client series (joined by MAC). The application counts from the access point's side, so
+      # what a client downloads is the access point's transmit counter (checked 2026-12-07 against
+      # HomePods following a stream). UnPoller's series carry the access point, channel and
+      # address as labels, so a HomePod that roams starts a new series: the rate is taken per series
+      # and then summed by name, which leaves one series per HomePod with the name as its only label,
+      # like the rules above. The window is two minutes because UnPoller is scraped every 30 s.
+      - record: homepod:download_bits_per_second:rate2m
+        expr: >-
+          sum by (name) (
+            rate(unpoller_client_transmit_bytes_total[2m])
+            * on (mac) group_left (name) unifi_tracked_client_connected{kind="homepod"}
+          ) * 8

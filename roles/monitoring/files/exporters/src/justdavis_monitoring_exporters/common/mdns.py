@@ -1,7 +1,7 @@
 """The AirPlay mDNS service types, in the one place that knows how they are spelled.
 
-The same type appears in three forms: zeroconf's `"_airplay._tcp.local."`, the AmpliFi router's Bonjour
-table `"_airplay._tcp.local"`, and the short `"_airplay._tcp"` used as a metric label. Everything else
+The same type appears in three forms: zeroconf's `"_airplay._tcp.local."`, the same without the
+final dot, and the short `"_airplay._tcp"` used as a metric label. Everything else
 works with the short form and converts at the edges.
 """
 

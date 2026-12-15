@@ -11,6 +11,7 @@ class Call:
     method: str
     path: str
     data: Mapping[str, str] | None = None
+    payload: Mapping[str, object] | None = None
 
 
 def response(status: int = 200, body: bytes | str = b"", **headers: str) -> HttpResponse:
@@ -43,6 +44,10 @@ class FakeHttpClient:
 
     def post(self, path: str, *, data: Mapping[str, str]) -> HttpResponse:
         self.calls.append(Call("POST", path, data=data))
+        return self._next("POST", path)
+
+    def post_json(self, path: str, *, payload: Mapping[str, object]) -> HttpResponse:
+        self.calls.append(Call("POST", path, payload=payload))
         return self._next("POST", path)
 
     def _next(self, method: str, path: str) -> HttpResponse:

@@ -42,7 +42,7 @@ def inventory(tmp_path: Path, *, speaker_b_age: float = 10.0) -> AddressInventor
                 observed_at=NOW - 10,
                 mac=Mac("02:00:00:00:00:02"),
                 name="Kitchen",
-                role="mesh_point",
+                role="access_point",
             ),
             Sighting(
                 address="192.0.2.110",
@@ -67,7 +67,7 @@ def test_target_infos_cover_static_targets_infrastructure_and_fresh_tracked_clie
         TargetInfo(ip="1.1.1.1", name="1.1.1.1", kind="static"),
         TargetInfo(ip="8.8.8.8", name="8.8.8.8", kind="static"),
         TargetInfo(ip="192.0.2.1", name="test-router", kind="router", source="router"),
-        TargetInfo(ip="192.0.2.239", name="Kitchen", kind="mesh_point", source="router"),
+        TargetInfo(ip="192.0.2.239", name="Kitchen", kind="access_point", source="router"),
         TargetInfo(
             ip="192.0.2.110", name="Speaker A", kind="homepod", airplay_name="Speaker A's Room", source="arp"
         ),

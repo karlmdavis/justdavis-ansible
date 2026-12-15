@@ -5,9 +5,11 @@ project that builds into one Docker image.
 
 ## What is here
 
-- `amplifi-exporter` reads the AmpliFi router's web UI: which mesh point and band every client is on,
-  its signal quality and link rates, mesh point backhaul health, and WAN throughput. It also records
-  the router's view of every device's address (WiFi and wired) in the device address inventory.
+- `unifi-exporter` reads the UniFi Network application on the Dream Router for the three things
+  UnPoller (a separate container the role runs, which exports the application's breadth) does not give:
+  each UniFi device's uplink (for a wireless one its band, signal and link rates), whether each tracked
+  client is connected and to which access point and band, and the application's view of every device's
+  address (WiFi and wired), which it records in the device address inventory.
 - `gateway-exporter` reads the Comcast Business gateway's status page: uptime, whether the Internet
   connection is active, and the downstream DOCSIS channels' SNR, power, and codeword error counters.
 - `airplay-exporter` actively resolves each HomePod's AirPlay mDNS services from the LAN side, both by
@@ -32,13 +34,16 @@ responses (fake MAC addresses, and documentation IP ranges apart from Comcast's 
 
 ## Why this exists
 
-No open-source Prometheus exporter covers these devices. AmpliFi has Home Assistant integrations but
-no exporter; the one Comcast gateway exporter that exists targets a different firmware's page, logs in
+No open-source Prometheus exporter covers these devices, or not all of what the role needs from them.
+UnPoller covers most of the UniFi application and the role runs it as it comes; it reports nothing
+about a wireless uplink (v5.12.0, 2026-12-07), knows nothing of the role's tracked-client names, and
+cannot feed the device address inventory, which is all `unifi-exporter` does. The one Comcast gateway
+exporter that exists targets a different firmware's page, logs in
 again on every failure (this gateway allows a single admin session and logs each login), and cannot pin
 the gateway's self-signed certificate; and the existing mDNS tools discover scrape targets rather than
 check whether a named AirPlay service still resolves; the Hue exporters that exist speak only the
 deprecated v1 API, verify nothing about the bridge's certificate, or need Home Assistant in between.
-The AmpliFi and gateway modules are therefore built around the specific pages and login flows those
+The UniFi and gateway modules are therefore built around the specific requests and login flows those
 devices expose, documented in each module's header.
 
 ## How it is used

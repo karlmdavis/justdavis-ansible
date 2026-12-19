@@ -2,13 +2,13 @@
 
 ##
 # Verifies the result. The comparison of each account's file runs everywhere, as it only reads. The
-# logins between accounts run only in tests.
+# logins between accounts run only where `ssh_access_test_logins` is on: by default, in tests.
 ##
 
 - name: Read Each Account's Authorized Keys
   ansible.builtin.slurp:
     src: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh/authorized_keys"
-  become: true
+  become: "{{ item.user != ansible_user_id }}"
   loop: "{{ ssh_access_accounts }}"
   loop_control:
     label: "{{ item.user }}"
@@ -30,8 +30,8 @@
     label: "{{ item.item.user }}"
   when: not ansible_check_mode
 
-# Tries every pairing of the accounts. Only public key authentication is offered, with only the
-# account's own key, and no host key is recorded.
+# Tries every pairing of the accounts that have a key of their own. Only public key authentication is
+# offered, with only the account's own key, and no host key is recorded.
 - name: Verify Which Accounts Can Log In to Which
   ansible.builtin.command:
     argv:
@@ -50,13 +50,15 @@
       - "{{ ssh_access_home_root }}/{{ item.0.user }}/.ssh/id_ed25519"
       - "{{ item.1.user }}@localhost"
       - 'true'
-  become: true
+  become: "{{ item.0.user != ansible_user_id }}"
   become_user: "{{ item.0.user }}"
-  loop: "{{ ssh_access_accounts | product(ssh_access_accounts) | list }}"
+  loop: >-
+    {{ ssh_access_accounts | rejectattr('kind', 'equalto', 'personal')
+       | product(ssh_access_accounts | rejectattr('kind', 'equalto', 'personal')) | list }}
   loop_control:
     label: "{{ item.0.user }} to {{ item.1.user }}"
   register: ssh_access_login
   changed_when: false
   failed_when: >-
     (ssh_access_login.rc == 0) != (item.0.kind == 'admin' or item.1.kind == 'standard')
-  when: is_test
+  when: ssh_access_test_logins

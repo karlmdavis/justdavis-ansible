@@ -22,3 +22,13 @@ krout.karlanderica.justdavis.com ansible_user=localuser ansible_python_interpret
 # Karl's Mac mini, which runs his always-on agents. Reached over Tailscale, as the Mac's own user:
 # there is no separate admin account, so run with `--ask-become-pass`.
 wilson.karlanderica.justdavis.com ansible_host=wilson.tail26736d.ts.net ansible_user=karl
+
+# Macs where only SSH access is managed (by the ssh_access role): nothing else in the `Configure Macs`
+# play applies to them.
+[macs_ssh_access_only]
+
+# Karl's primary workstation, a MacBook.
+mantis.karlanderica.justdavis.com ansible_host=mantis.tail26736d.ts.net ansible_user=karl
+
+# A rented Mac mini that agents work on. Reached as its admin account, which has passwordless sudo.
+scaleway-mini.karlanderica.justdavis.com ansible_host=scaleway-mini.tail26736d.ts.net ansible_user=localuser

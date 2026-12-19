@@ -48,3 +48,9 @@ homebrew_casks:
   - todoist-app
   # The Claude desktop app. Claude Code itself is installed by the dotfiles.
   - claude
+
+# The accounts whose SSH access is managed on this host. Agents work as `karl` here, and there is no
+# separate admin account.
+ssh_access_accounts:
+  - user: karl
+    kind: standard

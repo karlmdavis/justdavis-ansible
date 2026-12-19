@@ -3,6 +3,10 @@
 ##
 # Enforces the exact set of SSH keys that each managed account on this host accepts: any key that isn't
 # listed for an account is removed from it. The access model is in the role README.
+#
+# A task escalates only when it works on an account other than the one Ansible is running as. On the
+# Linux hosts the play already runs as root, so that's every account; on a Mac, Ansible connects as an
+# ordinary user, and its own account needs no escalation (and so no sudo password).
 ##
 
 # Every account accepts the personal keys, so an empty list would lock everyone out of every account.
@@ -10,12 +14,14 @@
   ansible.builtin.assert:
     that:
       - ssh_access_accounts | length > 0
-      - ssh_access_accounts | map(attribute='kind') | difference(['standard', 'admin']) | length == 0
+      - >-
+        ssh_access_accounts | map(attribute='kind') | difference(['standard', 'admin', 'personal'])
+        | length == 0
       - ssh_access_accounts | map(attribute='user') | unique | length == ssh_access_accounts | length
       - ssh_access_personal_keys | length > 0
     fail_msg: >-
-      ssh_access needs at least one personal key and a list of distinct accounts, each of kind `standard`
-      or `admin`.
+      ssh_access needs at least one personal key and a list of distinct accounts, each of kind `standard`,
+      `admin` or `personal`.
     quiet: true
 
 - name: Create Each Account's .ssh Directory
@@ -23,25 +29,27 @@
     state: directory
     path: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh"
     mode: u=rwx,g=,o=
-  become: true
+  become: "{{ item.user != ansible_user_id }}"
   become_user: "{{ item.user }}"
   loop: "{{ ssh_access_accounts }}"
   loop_control:
     label: "{{ item.user }}"
 
-# An existing key is never replaced: `regenerate: never` fails instead if it can't be read.
+# An existing key is never replaced: `regenerate: never` fails instead if it can't be read. A personal
+# account's key is one of the personal keys already, so it's left alone.
 - name: Give Each Account a Key of Its Own
   community.crypto.openssh_keypair:
     path: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh/id_ed25519"
     type: ed25519
     comment: "{{ item.user }}-{{ inventory_hostname_short }}"
     regenerate: never
-  become: true
+  become: "{{ item.user != ansible_user_id }}"
   become_user: "{{ item.user }}"
   loop: "{{ ssh_access_accounts }}"
   loop_control:
     label: "{{ item.user }}"
   register: ssh_access_keypairs
+  when: item.kind != 'personal'
   # In check mode, an account whose .ssh directory doesn't exist yet has nowhere to put a key.
   ignore_errors: "{{ ansible_check_mode }}"
 
@@ -64,15 +72,16 @@
     label: "{{ item.item.user }}"
   when: item.public_key | default('') | length > 0
 
-# An admin account's key opens every account on this host; a standard account's key opens only the
-# standard accounts.
+# An admin account's key opens every admin and standard account on this host; a standard account's key
+# opens only the standard accounts. A personal account accepts neither.
 - name: Work Out Which Keys Each Account Accepts
   ansible.builtin.set_fact:
     ssh_access_authorized: >-
       {{ ssh_access_authorized | combine({item.user: (
            ssh_access_personal_keys
            + ssh_access_additional_keys
-           + (ssh_access_host_keys | selectattr('kind', 'equalto', 'admin') | map(attribute='key') | list)
+           + ((ssh_access_host_keys | selectattr('kind', 'equalto', 'admin') | map(attribute='key') | list)
+              if item.kind != 'personal' else [])
            + ((ssh_access_host_keys | selectattr('kind', 'equalto', 'standard') | map(attribute='key') | list)
               if item.kind == 'standard' else [])
            + (item.extra_keys | default([]))
@@ -87,7 +96,7 @@
     # The double quotes matter: they make YAML turn the `\n` into a line break.
     key: "{{ ssh_access_authorized[item.user] | join('\n') }}"
     exclusive: true
-  become: true
+  become: "{{ item.user != ansible_user_id }}"
   loop: "{{ ssh_access_accounts }}"
   loop_control:
     label: "{{ item.user }}"

@@ -34,6 +34,7 @@ The codebase uses Ansible roles in `/roles/` for modular configuration:
 - `eddings_networking`: Network configuration specific to main server
 - `workstation_apps`: Desktop application setup
 - `user_karl`: User account configuration
+- `ssh_access`: The only manager of `authorized_keys`; enforces an exact set of SSH keys per account
 - Service-specific roles: `apache`, `dns_server`, `mail_server`, etc.
 
 ## Essential Commands

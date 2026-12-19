@@ -14,7 +14,7 @@ virtual_machines_vms:
       users:
         - name: localuser
           sudo: ALL=(ALL) NOPASSWD:ALL
-          ssh_authorized_keys: "{{ ssh_keys_karl_public }}"
+          ssh_authorized_keys: "{{ ssh_keys_personal }}"
       packages:
         - openssh-server
       runcmd:

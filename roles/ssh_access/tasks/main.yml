@@ -1,0 +1,96 @@
+---
+
+##
+# Enforces the exact set of SSH keys that each managed account on this host accepts: any key that isn't
+# listed for an account is removed from it. The access model is in the role README.
+##
+
+# Every account accepts the personal keys, so an empty list would lock everyone out of every account.
+- name: Check the Account List
+  ansible.builtin.assert:
+    that:
+      - ssh_access_accounts | length > 0
+      - ssh_access_accounts | map(attribute='kind') | difference(['standard', 'admin']) | length == 0
+      - ssh_access_accounts | map(attribute='user') | unique | length == ssh_access_accounts | length
+      - ssh_access_personal_keys | length > 0
+    fail_msg: >-
+      ssh_access needs at least one personal key and a list of distinct accounts, each of kind `standard`
+      or `admin`.
+    quiet: true
+
+- name: Create Each Account's .ssh Directory
+  ansible.builtin.file:
+    state: directory
+    path: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh"
+    mode: u=rwx,g=,o=
+  become: true
+  become_user: "{{ item.user }}"
+  loop: "{{ ssh_access_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+# An existing key is never replaced: `regenerate: never` fails instead if it can't be read.
+- name: Give Each Account a Key of Its Own
+  community.crypto.openssh_keypair:
+    path: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh/id_ed25519"
+    type: ed25519
+    comment: "{{ item.user }}-{{ inventory_hostname_short }}"
+    regenerate: never
+  become: true
+  become_user: "{{ item.user }}"
+  loop: "{{ ssh_access_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: ssh_access_keypairs
+  # In check mode, an account whose .ssh directory doesn't exist yet has nowhere to put a key.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Start with No Keys Collected
+  ansible.builtin.set_fact:
+    ssh_access_host_keys: []
+    ssh_access_authorized: {}
+
+# In check mode a key that doesn't exist yet has no public half to collect.
+- name: Collect Each Account's Own Public Key
+  ansible.builtin.set_fact:
+    ssh_access_host_keys: >-
+      {{ ssh_access_host_keys + [{
+           'kind': item.item.kind,
+           'key': (item.public_key.split()[:2] | join(' ')) ~ ' ' ~ item.item.user ~ '-'
+                  ~ inventory_hostname_short
+         }] }}
+  loop: "{{ ssh_access_keypairs.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.public_key | default('') | length > 0
+
+# An admin account's key opens every account on this host; a standard account's key opens only the
+# standard accounts.
+- name: Work Out Which Keys Each Account Accepts
+  ansible.builtin.set_fact:
+    ssh_access_authorized: >-
+      {{ ssh_access_authorized | combine({item.user: (
+           ssh_access_personal_keys
+           + ssh_access_additional_keys
+           + (ssh_access_host_keys | selectattr('kind', 'equalto', 'admin') | map(attribute='key') | list)
+           + ((ssh_access_host_keys | selectattr('kind', 'equalto', 'standard') | map(attribute='key') | list)
+              if item.kind == 'standard' else [])
+           + (item.extra_keys | default([]))
+         ) | unique}) }}
+  loop: "{{ ssh_access_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: Set Each Account's Authorized Keys
+  ansible.posix.authorized_key:
+    user: "{{ item.user }}"
+    # The double quotes matter: they make YAML turn the `\n` into a line break.
+    key: "{{ ssh_access_authorized[item.user] | join('\n') }}"
+    exclusive: true
+  become: true
+  loop: "{{ ssh_access_accounts }}"
+  loop_control:
+    label: "{{ item.user }}"
+
+- name: Import tasks - test.yml
+  ansible.builtin.import_tasks: test.yml

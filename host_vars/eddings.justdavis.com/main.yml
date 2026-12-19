@@ -42,3 +42,13 @@ backup_excludes:
   - /var/lib/jellyfin/data/trickplay
   - /var/lib/jellyfin/data/SQLiteBackups
   - /var/lib/jellyfin/data/backups
+
+# The accounts whose SSH access is managed on this host.
+ssh_access_accounts:
+  - user: "{{ ansible_user }}"
+    kind: admin
+    extra_keys:
+      # Used by the <https://github.com/karlmdavis/bookworm> project's GitHub Actions to deploy to the server.
+      - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMPDded42gcmuj7wx9AnsdM3D9VjZaqV7dLqwrb7jpAL github-actions-justdavis'
+  - user: karl
+    kind: standard

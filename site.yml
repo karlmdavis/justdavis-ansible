@@ -61,9 +61,6 @@
     - name: Import role - postgresql_server
       ansible.builtin.import_role:
         name: postgresql_server
-    - name: Import role - bookworm
-      ansible.builtin.import_role:
-        name: bookworm
     - name: Import role - arr_suite
       ansible.builtin.import_role:
         name: arr_suite
@@ -108,6 +105,12 @@
     - name: Import role - user_karl
       ansible.builtin.import_role:
         name: user_karl
+    # After user_karl, which creates the home directory of an account that this role manages.
+    - name: Import role - ssh_access
+      ansible.builtin.import_role:
+        name: ssh_access
+      tags:
+        - ssh_access
 
 - name: Configure Workstations
   hosts: workstations

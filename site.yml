@@ -115,9 +115,6 @@
       ansible.builtin.import_role:
         name: offsite_backups
       tags: offsite_backups
-    - name: Import role - user_karl
-      ansible.builtin.import_role:
-        name: user_karl
 
 # The part of the common configuration that only exists on macOS.
 - name: Apply macOS Configuration
@@ -128,6 +125,18 @@
     - name: Import role - homebrew
       ansible.builtin.import_role:
         name: homebrew
+
+# Karl's account, which is set up the same way on every host. This comes after the platform-specific
+# plays because it builds on them: on Linux the account comes from the directory that `auth_client`
+# connects to, and on both platforms his tools come from Homebrew.
+- name: Apply Common User Configuration
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Import role - user_karl
+      ansible.builtin.import_role:
+        name: user_karl
 
 - name: Configure Workstations
   hosts: workstations

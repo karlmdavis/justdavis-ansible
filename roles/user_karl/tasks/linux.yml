@@ -1,0 +1,39 @@
+---
+
+- name: Create User Home Directory
+  ansible.builtin.command:
+    cmd: /sbin/mkhomedir_helper {{ user_karl_target_user }}
+  args:
+    creates: "{{ user_karl_home }}"
+  become: true
+
+- name: Create User .ssh Directory
+  ansible.builtin.file:
+    state: directory
+    dest: "{{ user_karl_home }}/.ssh"
+    mode: u=rwx,g=,o=
+    owner: "{{ user_karl_target_user }}"
+    group: "{{ user_karl_target_user }}"
+  become: true
+
+- name: Authorize User for NOPASSWD sudo Use
+  ansible.builtin.copy:
+    dest: '/etc/sudoers.d/{{ user_karl_target_user }}'
+    content: |
+      # Allow the `{{ user_karl_target_user }}` account sudo access
+      # without requiring a password.
+      {{ user_karl_target_user }} ALL=(ALL) NOPASSWD:ALL
+    owner: root
+    group: root
+    mode: u=w,g=r,o=
+    validate: '/usr/sbin/visudo --check --file=%s'
+  become: true
+
+- name: Add User to sudo Group
+  # This seems redundant with the above sudoers.d entry,
+  # but is needed by polkit.
+  ansible.builtin.user:
+    name: "{{ user_karl_target_user }}"
+    groups: sudo
+    append: true
+  become: true

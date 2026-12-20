@@ -207,13 +207,14 @@ apart quietly once it lives in two places, and nobody enjoys auditing for that.
   timezone this way, even though the rest of it is platform-specific.
 - **Let how much differs decide the shape of the rest.**
   - Where a few tasks differ, confine the difference to a variable whose default depends on the platform,
-    an `ansible_system` condition, or a small per-platform task file. `homebrew` is like this.
+    an `ansible_system` condition, or a small per-platform task file. `user_karl` and `homebrew` are like this.
   - Where a whole area only exists on one platform, give it its own task file (`tasks/linux.yml`,
     `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition. `base` does this for its
     Linux-only tasks (apt packages, ufw, systemd) and its Mac-only ones (power settings).
 - **Plays decide which hosts get a role at all.** Roles that only exist on one platform belong in a play
   for that platform:
-  `Apply Linux Configuration` (which targets `all:!macs`) or `Apply macOS Configuration`.
+  `Apply Linux Configuration` (which targets `all:!macs`) or `Apply macOS Configuration`. A shared role
+  that builds on those, such as `user_karl`, goes in `Apply Common User Configuration`, which follows them.
 - **Escalation works the same on both.** Macs are reached as `localuser`, an admin account with
   passwordless sudo, as the Linux hosts are, and plays escalate to root by default. A task that must not
   run as root (anything involving Homebrew, or files in a user's home) sets `become_user`. The account

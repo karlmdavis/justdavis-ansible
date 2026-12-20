@@ -6,3 +6,10 @@
 
 user_karl_target_user: karl
 user_karl_ssh_keys: "{{ ssh_keys_karl_public }}"
+
+# The target user's home directory.
+user_karl_home: "{{ '/Users' if ansible_system == 'Darwin' else '/home' }}/{{ user_karl_target_user }}"
+
+# Whether to run `chezmoi apply`, which also installs the dotfiles' package manifest. Only worth turning
+# off where that's impractical, such as on a short-lived test machine.
+user_karl_apply_dotfiles: true

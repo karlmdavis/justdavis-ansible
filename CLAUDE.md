@@ -204,16 +204,17 @@ apart quietly once it lives in two places, and nobody enjoys auditing for that.
 - **Share by default.** A role's name says what it does, not which platform it is for: don't create
   `mac_*` or `linux_*` twins. A role that both platforms need goes in the `Apply Common Configuration`
   play, which targets every host.
-- **Let how much differs decide the shape inside a role.**
-  - Where most tasks are the same and a few differ, keep the shared tasks in one list, and confine what
-    differs to a variable whose default depends on the platform, an `ansible_system` condition, or a
-    small per-platform task file. `user_karl` and `homebrew` are like this.
-  - Where almost nothing is shared, give each platform its own task file (`tasks/linux.yml`,
-    `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition each. `base` is like this: its
-    Linux tasks are apt packages, ufw and systemd, none of which exist on a Mac.
-  - Either way, a setting that both platforms have (the timezone, the host name) should come from the
-    same variable on both.
-- **Plays decide which hosts get a role at all.** Roles that only exist on one platform belong in
+- **Keep what is shared together, however little of it there is.** A setting that both platforms have is
+  one task, driven by one variable, in the role's main task list. `base` sets the host name and the
+  timezone this way, even though the rest of it is platform-specific.
+- **Let how much differs decide the shape of the rest.**
+  - Where a few tasks differ, confine the difference to a variable whose default depends on the platform,
+    an `ansible_system` condition, or a small per-platform task file. `user_karl` and `homebrew` are like this.
+  - Where a whole area only exists on one platform, give it its own task file (`tasks/linux.yml`,
+    `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition. `base` does this for its
+    Linux-only tasks (apt packages, ufw, systemd) and its Mac-only ones (power settings).
+- **Plays decide which hosts get a role at all.** Roles that only exist on one platform belong in a play
+  for that platform:
   `Apply Linux Configuration` (which targets `all:!macs`) or `Apply macOS Configuration`. A shared role
   that builds on those, such as `user_karl`, goes in `Apply Common User Configuration`, which follows them.
 - **Escalation works the same on both.** Macs are reached as `localuser`, an admin account with

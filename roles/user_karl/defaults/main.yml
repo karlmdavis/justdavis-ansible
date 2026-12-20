@@ -5,7 +5,10 @@
 ##
 
 user_karl_target_user: karl
-user_karl_ssh_keys: "{{ ssh_keys_karl_public }}"
+
+# Whether the user can use sudo without a password (Linux only). Turn it off for an account that agents
+# work as: it keeps sudo, but has to give its password.
+user_karl_sudo_nopasswd: true
 
 # The target user's home directory.
 user_karl_home: "{{ '/Users' if ansible_system == 'Darwin' else '/home' }}/{{ user_karl_target_user }}"

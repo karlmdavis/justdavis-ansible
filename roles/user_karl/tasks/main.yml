@@ -11,14 +11,6 @@
   ansible.builtin.import_tasks: darwin.yml
   when: ansible_system == 'Darwin'
 
-- name: Authorize SSH Keys
-  ansible.posix.authorized_key:
-    user: "{{ user_karl_target_user }}"
-    key: "{{ item }}"
-  become: "{{ user_karl_target_user != ansible_user_id }}"
-  loop: "{{ user_karl_ssh_keys }}"
-  when: user_karl_ssh_keys | length > 0
-
 # Homebrew is where chezmoi and most of the tools that the dotfiles expect come from.
 - name: Import role - homebrew
   ansible.builtin.import_role:

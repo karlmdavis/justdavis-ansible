@@ -1,0 +1,24 @@
+---
+##
+# Default variables for the ssh_access role. The access model they drive is in the role README.
+##
+
+# The accounts on this host whose SSH access is managed. Each entry has:
+#   user:       the account's name.
+#   kind:       `admin`, `standard` or `personal`.
+#   extra_keys: optional list of further public keys that only this account accepts.
+ssh_access_accounts: []
+
+# The public keys that every managed account accepts: Karl's personal devices.
+ssh_access_personal_keys: "{{ ssh_keys_personal }}"
+
+# Further public keys that every managed account on this host accepts. Empty in production; the tests
+# put the key that Ansible connects with here, so that a run doesn't lock itself out.
+ssh_access_additional_keys: []
+
+# Whether to verify, by trying each login, which accounts can reach which. It needs an SSH server that
+# accepts logins on localhost.
+ssh_access_test_logins: "{{ is_test }}"
+
+# Where the accounts' home directories live.
+ssh_access_home_root: "{{ '/Users' if ansible_system == 'Darwin' else '/home' }}"

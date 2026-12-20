@@ -5,7 +5,7 @@ This role performs basic setup tasks for the eddings server that other roles dep
 ## Overview
 
 Currently, this role creates the `localuser` account which is required by various other roles including:
-- `bookworm` - Uses this account for SSH key authorization
+- `ssh_access` - Authorizes the bookworm project's deploy key for this account
 - Manual administrative tasks during initial server setup
 
 ## Tasks

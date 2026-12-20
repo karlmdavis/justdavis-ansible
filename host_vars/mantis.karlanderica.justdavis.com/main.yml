@@ -1,0 +1,9 @@
+---
+##
+# Host-specific configuration for `mantis`, Karl's primary workstation.
+##
+
+# Karl's own account on one of his personal devices: it accepts the personal keys and nothing else.
+ssh_access_accounts:
+  - user: karl
+    kind: personal

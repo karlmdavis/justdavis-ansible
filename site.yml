@@ -61,9 +61,6 @@
     - name: Import role - postgresql_server
       ansible.builtin.import_role:
         name: postgresql_server
-    - name: Import role - bookworm
-      ansible.builtin.import_role:
-        name: bookworm
     - name: Import role - arr_suite
       ansible.builtin.import_role:
         name: arr_suite
@@ -89,7 +86,7 @@
 
 # Everything here is Linux-only; Macs are configured by their own play, below.
 - name: Apply Common Linux Configuration
-  hosts: all:!macs
+  hosts: all:!macs:!macs_ssh_access_only
   become: true
   gather_facts: true
   tasks:
@@ -109,6 +106,12 @@
     - name: Import role - user_karl
       ansible.builtin.import_role:
         name: user_karl
+    # After user_karl, which creates the home directory of an account that this role manages.
+    - name: Import role - ssh_access
+      ansible.builtin.import_role:
+        name: ssh_access
+      tags:
+        - ssh_access
 
 - name: Configure Workstations
   hosts: workstations
@@ -132,6 +135,19 @@
     - name: Import role - user_karl
       ansible.builtin.import_role:
         name: user_karl
+
+# Every Mac gets this, including those where nothing else is managed. It doesn't escalate for the account
+# that Ansible connects as, so it needs `--ask-become-pass` only where it manages another account from one
+# without passwordless sudo.
+- name: Manage SSH Access on Macs
+  hosts: macs:macs_ssh_access_only
+  gather_facts: true
+  tasks:
+    - name: Import role - ssh_access
+      ansible.builtin.import_role:
+        name: ssh_access
+      tags:
+        - ssh_access
 
 - name: Configure Development VM
   hosts: krout.karlanderica.justdavis.com

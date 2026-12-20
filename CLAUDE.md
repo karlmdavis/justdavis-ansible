@@ -203,9 +203,9 @@ apart quietly once it lives in two places, and nobody enjoys auditing for that.
   `mac_*` or `linux_*` twins. A role that both platforms need goes in the `Apply Common Configuration`
   play, which targets every host.
 - **Let how much differs decide the shape inside a role.**
-  - Where most tasks are the same and a few differ, keep one task list and put an `ansible_system`
-    condition on the tasks that differ (or better, a variable whose default differs by platform).
-    `user_karl` and `homebrew` are like this.
+  - Where most tasks are the same and a few differ, keep the shared tasks in one list, and confine what
+    differs to a variable whose default depends on the platform, an `ansible_system` condition, or a
+    small per-platform task file. `user_karl` and `homebrew` are like this.
   - Where almost nothing is shared, give each platform its own task file (`tasks/linux.yml`,
     `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition each. `base` is like this: its
     Linux tasks are apt packages, ufw and systemd, none of which exist on a Mac.

@@ -1,7 +1,7 @@
 name: Test macOS
 
 # The AWS-based tests can only provision Linux hosts, so the Macs are tested here instead: the
-# `Configure Macs` play is run against the hosted runner itself.
+# playbook is applied to the hosted runner itself.
 
 on:
   pull_request:
@@ -44,5 +44,5 @@ jobs:
       - name: Check playbook syntax
         run: uv run ansible-playbook site.yml --syntax-check
 
-      - name: Run the Configure Macs play, twice
+      - name: Apply the playbook to this runner, twice
         run: ./test/macos/test.sh

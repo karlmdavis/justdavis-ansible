@@ -14,6 +14,8 @@
   failed_when: false
   check_mode: false
   when: not is_test
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Require GitHub CLI Login
   ansible.builtin.assert:
@@ -31,6 +33,8 @@
   environment:
     PATH: "{{ hermes_path }}"
   when: not is_test
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 # The repository carries a pre-commit hook that blocks commits containing credentials, which matters
 # because the agent commits its own changes. Git only runs it once the clone opts in.
@@ -41,6 +45,8 @@
     name: core.hooksPath
     value: githooks
   when: not is_test
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Create Hermes Directory (Tests Only)
   ansible.builtin.file:
@@ -48,3 +54,5 @@
     state: directory
     mode: u=rwx,g=,o=
   when: is_test
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"

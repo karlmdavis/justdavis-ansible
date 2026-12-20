@@ -8,8 +8,13 @@
 # from two machines at once, so a replacement host is prepared with this off and switched on at cutover.
 hermes_enabled: false
 
+# The user that the agent runs as, and that owns everything this role installs. Where Ansible connects
+# as a separate admin account, set this to the account that logs in at the Mac's screen.
+hermes_user: "{{ ansible_user_id }}"
+hermes_user_home: "/Users/{{ hermes_user }}"
+
 # Hermes keeps everything here: its own checkout and toolchain, plus our configuration repository.
-hermes_home: "{{ ansible_user_dir }}/.hermes"
+hermes_home: "{{ hermes_user_home }}/.hermes"
 
 # The private GitHub repository holding the agent's configuration, memories, skills and service
 # definitions. It is cloned with the GitHub CLI, using the login already present on the host.
@@ -20,7 +25,7 @@ hermes_config_repo: karlmdavis/justdavis-hermes
 hermes_installer_url: https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh
 
 # Where to find the tools this role runs: Hermes's own shim and the uv-installed tools, then Homebrew.
-hermes_path: "{{ ansible_user_dir }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:{{ ansible_env.PATH }}"
+hermes_path: "{{ hermes_user_home }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:{{ ansible_env.PATH }}"
 
 # Whether to install the local (GPU) voice stack, which downloads several gigabytes.
 hermes_voice_enabled: true

@@ -109,41 +109,59 @@ A clean Ubuntu 20.04 install on `brust` can be prepared to run the Ansible plays
 ## Setup wilson on macOS
 
 A new Mac such as `wilson` is managed over SSH from another machine, rather than running the plays
-against itself. It can be prepared as follows:
+against itself. As on the Linux hosts, Ansible connects as `localuser`, an admin account that exists only
+for this and can use `sudo` without a password. Karl's own account, which he and his agents work as, keeps
+ordinary password-protected `sudo`.
+
+The Mac can be prepared as follows, working as `karl` at its screen (or over SSH, once step 3 is done):
 
 1. Complete the macOS setup assistant, naming the first (admin) user `karl`.
 2. Install Tailscale, sign in, and name the machine `wilson`.
-3. Enable **Remote Login** under *System Settings > General > Sharing*.
+3. Enable **Remote Login** under *System Settings > General > Sharing*. If it is limited to particular
+   users, `localuser` (below) must be one of them.
 4. Install the Xcode Command Line Tools, which provide the `python3` and `git` that Ansible needs:
 
     ```
     $ xcode-select --install
     ```
 
-5. Install [Homebrew](https://brew.sh/), whose installer has to be run interactively because it prompts
-   for the `sudo` password:
+5. Create the `localuser` admin account, give it a password (keep it in the password manager: macOS needs
+   it for some account operations, though `sudo` won't), and let it use `sudo` without one:
+
+    ```
+    $ sudo sysadminctl -addUser localuser -fullName "Local Admin" -admin -password -
+    $ echo 'localuser ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/localuser-nopasswd
+    $ sudo chmod u=r,g=r,o= /etc/sudoers.d/localuser-nopasswd
+    $ sudo visudo --check
+    ```
+
+6. Install [Homebrew](https://brew.sh/) as `karl`, who will own it. Its installer has to be run
+   interactively, because it prompts for the `sudo` password:
 
     ```
     $ /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     ```
 
-6. From the machine that will run Ansible, authorize your SSH key and verify the login:
+7. Authorize your SSH key for `localuser`, from the machine that will run Ansible, and verify both the
+   login and the passwordless `sudo`:
 
     ```
-    $ ssh-copy-id karl@wilson.tail26736d.ts.net
-    $ ssh karl@wilson.tail26736d.ts.net true
+    $ ssh-copy-id localuser@wilson.tail26736d.ts.net
+    $ ssh localuser@wilson.tail26736d.ts.net sudo --non-interactive true
     ```
 
-7. Run the plays, supplying the `karl` user's password for the handful of tasks that need `sudo`:
+8. Run the plays:
 
     ```
-    $ ./ansible-playbook-wrapper site.yml --limit=macs --ask-become-pass
+    $ ./ansible-playbook-wrapper site.yml --limit=macs
     ```
 
 Notes:
 
-* There is no passwordless `sudo` on the Macs, and no separate admin account: almost every task runs as
-  the `karl` user, because Homebrew refuses to run as root.
+* Very little on a Mac runs as root. Most tasks escalate from `localuser` to the `karl` user instead,
+  because that is who owns Homebrew (which refuses to run as root), the dotfiles and the agents.
+* `localuser` never logs in at the screen. It can be hidden from the login window with
+  `sudo dscl . create /Users/localuser IsHidden 1`.
 * The Macs can't be tested in AWS. They are covered by the `test-macos` GitHub Actions workflow instead,
   which runs the same play against a hosted macOS runner.
 

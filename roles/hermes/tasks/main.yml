@@ -6,6 +6,15 @@
     fail_msg: The hermes role only supports macOS.
     quiet: true
 
+# Everything below is installed as, and belongs to, the user that the agent runs as: tasks escalate to
+# that user wherever it isn't the one that Ansible connected as.
+- name: Look Up the Agent User
+  ansible.builtin.command:
+    cmd: "/usr/bin/id -u {{ hermes_user }}"
+  register: hermes_uid
+  changed_when: false
+  check_mode: false
+
 - name: Import tasks - config.yml
   ansible.builtin.import_tasks: config.yml
 

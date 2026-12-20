@@ -1,7 +1,7 @@
 ---
 
-# Every task here runs as the user that owns Homebrew. Where that's already the connecting user (as on
-# the Macs), no privilege escalation is needed at all.
+# Every task here runs as the user that owns Homebrew, escalating to it wherever that isn't the user
+# that Ansible connected as.
 
 # Homebrew 6.0+ refuses to load formulae from a third-party tap until that tap has been explicitly
 # trusted (see <https://docs.brew.sh/Tap-Trust>). Older Homebrew has no `trust` command, in which case
@@ -48,15 +48,19 @@
   become_user: "{{ homebrew_user }}"
   when: homebrew_formulae | length > 0
 
-# Some casks run a package installer that needs `sudo`: the become password, if one was supplied, is
-# handed to Homebrew for that. An application that was already installed some other way is left alone.
+# Some casks run a package installer that needs `sudo`, as the user that owns Homebrew. Where that user
+# needs a password for it, it can be supplied as `homebrew_sudo_password`: without it, such a cask fails
+# and has to be installed by hand. An application that was already installed some other way is left
+# alone.
 - name: Install Homebrew Casks
   community.general.homebrew_cask:
     name: "{{ homebrew_casks }}"
     state: present
     path: "{{ homebrew_prefix }}/bin"
     accept_external_apps: true
-    sudo_password: "{{ ansible_become_password | default(omit) }}"
+    sudo_password: "{{ homebrew_sudo_password | default(omit) }}"
+  become: "{{ homebrew_user != ansible_user_id }}"
+  become_user: "{{ homebrew_user }}"
   when:
     - ansible_system == 'Darwin'
     - homebrew_casks | length > 0

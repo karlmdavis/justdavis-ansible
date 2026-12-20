@@ -31,6 +31,7 @@ assistant "Oscar" runs on, and the services around it. macOS only.
 ## Variables
 
 * `hermes_enabled`: whether to load the agent's services on this host (default: `false`).
+* `hermes_user`: the user that the agent runs as (default: the connecting user).
 * `hermes_voice_enabled`: whether to install the voice stack (default: `true`).
 * `hermes_config_repo`: the configuration repository (default: `karlmdavis/justdavis-hermes`).
 

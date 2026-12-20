@@ -13,9 +13,11 @@
       set -o pipefail; curl -fsSL {{ hermes_installer_url }} |
       bash -s -- --skip-setup --skip-browser --hermes-home {{ hermes_home }}
     executable: /bin/bash
-    creates: "{{ ansible_user_dir }}/.local/bin/hermes"
+    creates: "{{ hermes_user_home }}/.local/bin/hermes"
   environment:
     PATH: "{{ hermes_path }}"
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Verify Hermes
   ansible.builtin.command:
@@ -24,3 +26,5 @@
     PATH: "{{ hermes_path }}"
   changed_when: false
   tags: test
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"

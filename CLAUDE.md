@@ -203,8 +203,10 @@ git status --untracked-files=all
   `tasks/darwin.yml`) and have `tasks/main.yml` import each one under a single `ansible_system` condition.
   Don't scatter platform conditions over individual tasks.
 - Plays decide which hosts get a role at all. Linux-only roles belong in plays that target `all:!macs`.
-- The `Configure Macs` play does not set `become`, because Homebrew refuses to run as root. Mac tasks that
-  need root set `become: true` themselves.
+- The Mac plays do not set `become`, because Homebrew refuses to run as root. Mac tasks escalate
+  individually: `become: true` for root, or `become_user` for the user that owns what the task manages.
+- Macs are reached as `localuser`, an admin account with passwordless sudo, as the Linux hosts are. The
+  account that people and agents actually work as (`karl`) keeps password-protected sudo.
 
 ## Important Notes
 

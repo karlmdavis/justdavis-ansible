@@ -1,11 +1,20 @@
 ---
 
-# On a Mac the account is created by the macOS setup assistant, and it's the account that Ansible
-# connects as: there is no separate admin user to create it from, and no passwordless `sudo` to grant.
-- name: Require Target User to Be the Connecting User
+# On a Mac the account is created by hand: by the macOS setup assistant, for the first user. Creating one
+# from here would mean handling its password, and an account made that way can't unlock an encrypted disk.
+# So this only checks that it's there, and nothing grants it passwordless `sudo`.
+- name: Check for Target User
+  ansible.builtin.command:
+    cmd: "/usr/bin/id -u {{ user_karl_target_user }}"
+  register: user_karl_darwin_id
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Require Target User
   ansible.builtin.assert:
-    that: user_karl_target_user == ansible_user_id
+    that: user_karl_darwin_id.rc == 0
     fail_msg: >-
-      On macOS this role can only configure the user that Ansible connects as ({{ ansible_user_id }}),
-      but user_karl_target_user is {{ user_karl_target_user }}.
+      The {{ user_karl_target_user }} account doesn't exist on this Mac. Create it by hand first: see the
+      macOS section of bootstrap/README.md.
     quiet: true

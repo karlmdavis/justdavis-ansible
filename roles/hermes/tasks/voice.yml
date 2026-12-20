@@ -3,12 +3,14 @@
 - name: Install Voice Tools
   ansible.builtin.command:
     argv: "{{ ['uv', 'tool', 'install'] + item.args }}"
-    creates: "{{ ansible_user_dir }}/.local/bin/{{ item.provides }}"
+    creates: "{{ hermes_user_home }}/.local/bin/{{ item.provides }}"
   environment:
     PATH: "{{ hermes_path }}"
   loop: "{{ hermes_uv_tools }}"
   loop_control:
     label: "{{ item.provides }}"
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 # The speech-to-speech server that the phone app talks to lives in its own environment. The directory
 # already exists by now, as the configuration repository keeps the server's launcher script there.
@@ -18,6 +20,8 @@
     creates: "{{ hermes_home }}/voice-s2s/bin/python"
   environment:
     PATH: "{{ hermes_path }}"
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Install Speech Server
   ansible.builtin.command:
@@ -32,6 +36,8 @@
     creates: "{{ hermes_home }}/voice-s2s/bin/speech-to-speech"
   environment:
     PATH: "{{ hermes_path }}"
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 # Downloading is a no-op once the model is cached, and either way the last line printed is where it is.
 - name: Download Speech-to-Text Model
@@ -41,15 +47,21 @@
     PATH: "{{ hermes_path }}"
   register: hermes_parakeet_download
   changed_when: false
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Create Models Directory
   ansible.builtin.file:
     path: "{{ hermes_parakeet_link | dirname }}"
     state: directory
     mode: u=rwx,g=rx,o=rx
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"
 
 - name: Link Speech-to-Text Model
   ansible.builtin.file:
     src: "{{ hermes_parakeet_download.stdout_lines | last }}"
     dest: "{{ hermes_parakeet_link }}"
     state: link
+  become: "{{ hermes_user != ansible_user_id }}"
+  become_user: "{{ hermes_user }}"

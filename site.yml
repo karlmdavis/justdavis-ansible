@@ -87,15 +87,24 @@
       tags:
         - monitoring
 
-# Everything here is Linux-only; Macs are configured by their own play, below.
-- name: Apply Common Linux Configuration
-  hosts: all:!macs
+# The baseline for every host, whatever its platform: the roles here support both Linux and macOS, so
+# that the two are kept in step from one place. Like the Linux hosts, the Macs are reached as an admin
+# account with passwordless sudo, so this play escalates to root by default on both.
+- name: Apply Common Configuration
+  hosts: all
   become: true
   gather_facts: true
   tasks:
     - name: Import role - base
       ansible.builtin.import_role:
         name: base
+
+# The part of the common configuration that only exists on Linux.
+- name: Apply Linux Configuration
+  hosts: all:!macs
+  become: true
+  gather_facts: true
+  tasks:
     - name: Import role - auth_client
       ansible.builtin.import_role:
         name: auth_client
@@ -106,6 +115,25 @@
       ansible.builtin.import_role:
         name: offsite_backups
       tags: offsite_backups
+
+# The part of the common configuration that only exists on macOS.
+- name: Apply macOS Configuration
+  hosts: macs
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Import role - homebrew
+      ansible.builtin.import_role:
+        name: homebrew
+
+# Karl's account, which is set up the same way on every host. This comes after the platform-specific
+# plays because it builds on them: on Linux the account comes from the directory that `auth_client`
+# connects to, and on both platforms his tools come from Homebrew.
+- name: Apply Common User Configuration
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
     - name: Import role - user_karl
       ansible.builtin.import_role:
         name: user_karl
@@ -116,23 +144,6 @@
   gather_facts: true
   tasks:
     # Note: don't have any workstation-only roles now/anymore. Might in the future.
-
-# This play does not escalate by default, because on a Mac most things belong to a user and not to root
-# (Homebrew refuses to run as root at all). Each task escalates as far as it needs: to root, or to the
-# user that owns what it manages. The Macs are reached as an admin account with passwordless sudo.
-- name: Configure Macs
-  hosts: macs
-  gather_facts: true
-  tasks:
-    - name: Import role - base
-      ansible.builtin.import_role:
-        name: base
-    - name: Import role - homebrew
-      ansible.builtin.import_role:
-        name: homebrew
-    - name: Import role - user_karl
-      ansible.builtin.import_role:
-        name: user_karl
 
 - name: Configure Development VM
   hosts: krout.karlanderica.justdavis.com

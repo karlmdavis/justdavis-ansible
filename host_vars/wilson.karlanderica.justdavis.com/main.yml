@@ -6,6 +6,14 @@
 # Scheduled agent jobs (morning notes and so on) are written in local time.
 base_timezone: America/New_York
 
+# This Mac is an always-on, headless server: never sleep, come back up after a power cut, and wake for
+# network access.
+base_darwin_power_settings:
+  sleep: 0
+  disksleep: 0
+  autorestart: 1
+  womp: 1
+
 # Homebrew belongs to Karl's account, not to the admin account that Ansible connects as.
 homebrew_user: karl
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 ##
-# Runs the `Configure Macs` play against the local machine, twice: once to apply it, and once more to
+# Applies the playbook to the local machine, as a Mac, twice: once to apply it, and once more to
 # verify that a second run changes nothing.
 #
 # This is meant for disposable machines, such as the hosted runners that the `test-macos` GitHub Actions

@@ -1,7 +1,8 @@
 ---
 
-# This role is the common baseline for every managed host. Each platform's tasks live in their own file,
-# so that nothing here needs per-task platform conditions.
+# This role is the common baseline for every managed host. Almost nothing in it is shared between the
+# platforms (the Linux tasks are apt packages, ufw and systemd), so each has its own task file. What they
+# do share is variables: `base_timezone`, and the host name, which both take from the inventory.
 - name: Import tasks - linux.yml
   ansible.builtin.import_tasks: linux.yml
   when: ansible_system == 'Linux'

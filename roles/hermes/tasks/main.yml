@@ -6,6 +6,12 @@
     fail_msg: The hermes role only supports macOS.
     quiet: true
 
+- name: Require an Agent User Other Than Root
+  ansible.builtin.assert:
+    that: hermes_user != 'root'
+    fail_msg: The agent can't run as root. Set hermes_user to the account that logs in at this Mac's screen.
+    quiet: true
+
 # Everything below is installed as, and belongs to, the user that the agent runs as: tasks escalate to
 # that user wherever it isn't the one that Ansible connected as.
 - name: Look Up the Agent User

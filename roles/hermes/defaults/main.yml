@@ -8,8 +8,9 @@
 # from two machines at once, so a replacement host is prepared with this off and switched on at cutover.
 hermes_enabled: false
 
-# The user that the agent runs as, and that owns everything this role installs. Where Ansible connects
-# as a separate admin account, set this to the account that logs in at the Mac's screen.
+# The user that the agent runs as, and that owns everything this role installs: the account that logs in
+# at the Mac's screen. This defaults to the user that the play's tasks run as, which is only right where
+# that isn't root: set it wherever the play escalates by default.
 hermes_user: "{{ ansible_user_id }}"
 hermes_user_home: "/Users/{{ hermes_user }}"
 

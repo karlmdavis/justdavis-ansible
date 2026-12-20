@@ -18,7 +18,7 @@ cd "${scriptDirectory}/../.."
 runPlay() {
   uv run ansible-playbook site.yml \
     --inventory-file=test/macos/hosts.yml \
-    --limit=macs \
+    --limit=ci-mac \
     --extra-vars "{is_test: true}" \
     "$@"
 }

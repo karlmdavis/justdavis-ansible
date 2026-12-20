@@ -22,3 +22,8 @@ krout.karlanderica.justdavis.com ansible_user=localuser ansible_python_interpret
 # Karl's Mac mini, which runs his always-on agents. Reached over Tailscale, as its `localuser` admin
 # account, which has passwordless sudo. Karl's own account there (which the agents run as) does not.
 wilson.karlanderica.justdavis.com ansible_host=wilson.tail26736d.ts.net ansible_user=localuser
+
+
+# The host that runs Karl's always-on agent, "Oscar".
+[hermes]
+wilson.karlanderica.justdavis.com

@@ -7,7 +7,9 @@
 # its prebuilt packages support.
 homebrew_prefix: "{{ '/opt/homebrew' if ansible_system == 'Darwin' else '/home/linuxbrew/.linuxbrew' }}"
 
-# The user that owns the Homebrew installation and runs `brew`, which refuses to run as root.
+# The user that owns the Homebrew installation and runs `brew`, which refuses to run as root. This
+# defaults to the user that the play's tasks run as, which is only right where that isn't root: set it
+# wherever the play escalates by default.
 homebrew_user: "{{ ansible_user_id }}"
 
 # Third-party taps to trust and add, e.g. `keith/formulae`.

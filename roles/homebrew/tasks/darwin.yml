@@ -1,8 +1,9 @@
 ---
 
-# Homebrew's installer needs `sudo`, but refuses to be run as root, and can't prompt for a password when
-# run unattended. On a Mac, where `sudo` always needs a password, that leaves no way to run it from here:
-# installing Homebrew is one of the manual bootstrap steps instead.
+# Homebrew's installer has to be run by the user who will own Homebrew: it refuses to be run as root, but
+# needs `sudo` itself, and can't prompt for a password when run unattended. On the Macs that owner is the
+# user that people and agents work as, whose `sudo` needs a password, which leaves no way to run it from
+# here: installing Homebrew is one of the manual bootstrap steps instead.
 - name: Check for Homebrew
   ansible.builtin.stat:
     path: "{{ homebrew_prefix }}/bin/brew"

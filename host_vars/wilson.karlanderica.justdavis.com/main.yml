@@ -6,6 +6,9 @@
 # Scheduled agent jobs (morning notes and so on) are written in local time.
 base_timezone: America/New_York
 
+# Homebrew belongs to Karl's account, not to the admin account that Ansible connects as.
+homebrew_user: karl
+
 ##
 # Homebrew packages that only this host needs. Anything Karl wants on every machine belongs in his
 # dotfiles' package manifest instead.

@@ -117,8 +117,9 @@
   tasks:
     # Note: don't have any workstation-only roles now/anymore. Might in the future.
 
-# Homebrew refuses to run as root, so this play does not escalate by default: the few tasks that need
-# root set `become: true` themselves. Run it with `--ask-become-pass`.
+# This play does not escalate by default, because on a Mac most things belong to a user and not to root
+# (Homebrew refuses to run as root at all). Each task escalates as far as it needs: to root, or to the
+# user that owns what it manages. The Macs are reached as an admin account with passwordless sudo.
 - name: Configure Macs
   hosts: macs
   gather_facts: true

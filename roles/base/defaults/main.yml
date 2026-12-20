@@ -5,8 +5,9 @@
 # this in their group_vars.
 base_timezone: Etc/UTC
 
-# The name given to a Mac: its `ComputerName`, `LocalHostName` and `HostName` are all set to this.
-base_darwin_hostname: "{{ inventory_hostname_short }}"
+# The host's (short) name. On a Mac, its `ComputerName`, `LocalHostName` and `HostName` are all set to
+# this.
+base_hostname: "{{ inventory_hostname_short }}"
 
 # Power management settings for a Mac, as `pmset` names and values. None are managed by default: a laptop
 # that gets carried around wants macOS's own behavior. A Mac that works as a server sets these in its

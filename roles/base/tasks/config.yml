@@ -126,13 +126,6 @@
   become: true
   when: "'Microsoft' not in ansible_kernel"
 
-# Sets the timezone through `timedatectl`.
-- name: Configure Timezone
-  community.general.timezone:
-    name: "{{ base_timezone }}"
-  become: true
-  when: "'Microsoft' not in ansible_kernel"
-
 - name: Install 'ntp' and Other Base Packages
   ansible.builtin.apt:
     name: "{{ item }}"
@@ -147,22 +140,8 @@
   ansible.builtin.lineinfile:
     dest: /etc/hosts
     regexp: '^127.0.1.1'
-    line: "127.0.1.1 {{ inventory_hostname_short }}.{{ domain }} {{ inventory_hostname_short }}"
+    line: "127.0.1.1 {{ base_hostname }}.{{ domain }} {{ base_hostname }}"
   become: true
-
-- name: Configure 'hostname' (permanent)
-  ansible.builtin.copy:
-    dest: /etc/hostname
-    content: "{{ inventory_hostname_short }}"
-  register: hostname_file
-  become: true
-  when: "'Microsoft' not in ansible_kernel"
-
-- name: Configure 'hostname' (transient)
-  ansible.builtin.command:
-    cmd: "/usr/bin/hostnamectl set-hostname {{ inventory_hostname_short }}"
-  become: true
-  when: "hostname_file.changed and 'Microsoft' not in ansible_kernel"
 
 - name: Auto Upgrade - Install
   ansible.builtin.apt:

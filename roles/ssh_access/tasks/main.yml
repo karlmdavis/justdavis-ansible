@@ -34,7 +34,7 @@
   community.crypto.openssh_keypair:
     path: "{{ ssh_access_home_root }}/{{ item.user }}/.ssh/id_ed25519"
     type: ed25519
-    comment: "{{ item.user }}-{{ inventory_hostname_short }}"
+    comment: "{{ item.user }}@{{ inventory_hostname_short }}"
     regenerate: never
   become: true
   become_user: "{{ item.user }}"
@@ -56,7 +56,7 @@
     ssh_access_host_keys: >-
       {{ ssh_access_host_keys + [{
            'kind': item.item.kind,
-           'key': (item.public_key.split()[:2] | join(' ')) ~ ' ' ~ item.item.user ~ '-'
+           'key': (item.public_key.split()[:2] | join(' ')) ~ ' ' ~ item.item.user ~ '@'
                   ~ inventory_hostname_short
          }] }}
   loop: "{{ ssh_access_keypairs.results }}"

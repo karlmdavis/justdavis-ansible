@@ -15,7 +15,7 @@ It enforces an exact set of keys for each managed account: a key that isn't list
 Nothing but the personal devices can log in from one host to another.
 
 The keys of the personal devices are listed in `group_vars/all/main.yml`.
-Each managed account gets a key of its own at `~/.ssh/id_ed25519`, labelled `<user>-<host>`.
+Each managed account gets a key of its own at `~/.ssh/id_ed25519`, labelled `<user>@<host>`.
 The role creates it if it's missing, never replaces one that exists, and reads its public half from the
   host, so those public keys aren't kept in this repository.
 
@@ -32,8 +32,8 @@ The role creates it if it's missing, never replaces one that exists, and reads i
 
 ## Adding or Retiring a Key
 
-- A new personal device: add its public key to `ssh_keys_personal`, labelled `karl-<specific-device>`, and
-    run the playbook.
+- A new personal device: add its public key to `ssh_keys_personal`, labelled `<user>@<specific-device>`
+    (`karl-termius` is the user for a key that the Termius app holds), and run the playbook.
 - A retired device: remove its line and run the playbook.
 - An account that isn't in a host's `ssh_access_accounts` is left alone.
 

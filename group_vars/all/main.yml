@@ -116,22 +116,22 @@ service_accounts: []
 ssh_known_host_github: "{{ lookup('file', 'files/github.com.rsa.pub') }}"
 
 # The SSH keys of Karl's personal devices, which every account that the ssh_access role manages accepts.
-# Labels are `karl-<specific-device>`. The three phone and tablet keys are held in each device's secure
-# hardware by the Termius app.
+# Labels are `<user>@<specific-device>`. The three phone and tablet keys are held in each device's secure
+# hardware by the Termius app, so their user is `karl-termius`.
 ssh_keys_personal:
-  - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHlQsv8b+QzmbAKky9AJ14n0ZnqhYwe2Wont3jWuGoRF karl-mantis'
+  - 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHlQsv8b+QzmbAKky9AJ14n0ZnqhYwe2Wont3jWuGoRF karl@mantis'
   - >-
     ecdsa-sha2-nistp256
     AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEzoHynGA3rnwhji/xbIPzyzeelhXwxvJynckxuwyylMqOBD2mIVZR63Zn6J5gZbQMNcgGXPrvr4HgCVO0QBp5E=
-    karl-iphone-12-pro-max
+    karl-termius@iphone-12-pro-max
   - >-
     ecdsa-sha2-nistp256
     AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKUlRKH891LQPwqLLg853qVpR63MdNVm7HDYd4Exc2V4POlUYPcPeA5a+xfaBhlay7H91qu/uGm6s9wOWl6nJNs=
-    karl-ipad-pro-11-gen-3
+    karl-termius@ipad-pro-11-gen-3
   - >-
     ecdsa-sha2-nistp256
     AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBKJeDRV7e3rj1DJF76mt2TzuT5UAXx0SYHszUO4zeOe/WPKUBUDiVw7QxZCgsQ/eihH+12GKlkKfssm0utawd6A=
-    karl-iphone-duo
+    karl-termius@iphone-duo
 
 # The accounts whose SSH access the ssh_access role manages, unless a host overrides this: the admin
 # account that Ansible connects as, and Karl's own.

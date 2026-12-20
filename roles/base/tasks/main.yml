@@ -1,11 +1,34 @@
 ---
 
-- name: Import tasks - config.yml
-  ansible.builtin.import_tasks: config.yml
-- name: Import tasks - sensors.yml
-  ansible.builtin.import_tasks: sensors.yml
+# This role is the common baseline for every managed host. The settings that every platform has come
+# first, each as a single task, so that they can't drift apart. What only exists on one platform follows,
+# in that platform's own task file.
+
+# Sets the host name through whatever the platform provides: systemd on Linux, and on macOS all three of
+# its names (`ComputerName`, `LocalHostName` and `HostName`).
+- name: Configure Host Name
+  ansible.builtin.hostname:
+    name: "{{ base_hostname }}"
+  become: true
   when: "'Microsoft' not in ansible_kernel"
 
-- name: Import tasks - test.yml
-  ansible.builtin.import_tasks: test.yml
-  tags: test
+# Sets the timezone through `timedatectl` on Linux and `systemsetup` on macOS. macOS applies the change
+# asynchronously, so the module can read the old value straight back and report a failure: trying again
+# finds the new value in place.
+- name: Configure Timezone
+  community.general.timezone:
+    name: "{{ base_timezone }}"
+  register: base_timezone_result
+  until: base_timezone_result is succeeded
+  retries: 10
+  delay: 3
+  become: true
+  when: "'Microsoft' not in ansible_kernel"
+
+- name: Import tasks - linux.yml
+  ansible.builtin.import_tasks: linux.yml
+  when: ansible_system == 'Linux'
+
+- name: Import tasks - darwin.yml
+  ansible.builtin.import_tasks: darwin.yml
+  when: ansible_system == 'Darwin'

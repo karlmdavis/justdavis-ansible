@@ -29,7 +29,7 @@ The primary server (`eddings.justdavis.com`) hosts multiple services including:
 
 ### Role-Based Architecture
 The codebase uses Ansible roles in `/roles/` for modular configuration:
-- `base`: Common system configuration for all hosts
+- `base`: Common system configuration for all hosts, split by platform (`tasks/linux.yml`, `tasks/darwin.yml`)
 - `auth_client`: Authentication client setup (SSSD, LDAP)
 - `eddings_networking`: Network configuration specific to main server
 - `workstation_apps`: Desktop application setup
@@ -99,7 +99,7 @@ This ensures reproducible environments and prevents polluting the system Python 
 ## Configuration Management
 
 ### Inventory Structure
-- `hosts`: Production inventory with eddings server and workstation groups
+- `hosts`: Production inventory with eddings server, plus the `workstations` and `macs` groups
 - `test/hosts-test`: Generated dynamically for AWS test instances
 - `group_vars/all/`: Variables shared across all hosts
 - `host_vars/`: Host-specific variable overrides
@@ -193,6 +193,33 @@ git status --untracked-files=all
 - AWS is used primarily for testing infrastructure, not production services
 - Keep AWS costs minimal by ensuring test teardown works properly
 - Test instances should be ephemeral and automatically cleaned up
+
+### Supporting More Than One Platform
+
+The aim is to keep the platforms in step. Configuration that is meant to match on Linux and macOS drifts
+apart quietly once it lives in two places, and nobody enjoys auditing for that.
+
+- **Share by default.** A role's name says what it does, not which platform it is for: don't create
+  `mac_*` or `linux_*` twins. A role that both platforms need goes in the `Apply Common Configuration`
+  play, which targets every host.
+- **Keep what is shared together, however little of it there is.** A setting that both platforms have is
+  one task, driven by one variable, in the role's main task list. `base` sets the host name and the
+  timezone this way, even though the rest of it is platform-specific.
+- **Let how much differs decide the shape of the rest.**
+  - Where a few tasks differ, confine the difference to a variable whose default depends on the platform,
+    an `ansible_system` condition, or a small per-platform task file.
+  - Where a whole area only exists on one platform, give it its own task file (`tasks/linux.yml`,
+    `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition. `base` does this for its
+    Linux-only tasks (apt packages, ufw, systemd) and its Mac-only ones (power settings).
+- **Plays decide which hosts get a role at all.** Roles that only exist on one platform belong in a play
+  for that platform:
+  `Apply Linux Configuration` (which targets `all:!macs`).
+- **Escalation works the same on both.** Macs are reached as `localuser`, an admin account with
+  passwordless sudo, as the Linux hosts are, and plays escalate to root by default. A task that must not
+  run as root (anything involving Homebrew, or files in a user's home) sets `become_user`. The account
+  that people and agents actually work as (`karl`) keeps password-protected sudo.
+- **Don't assume a Mac is a server.** Some are laptops. Anything that only suits an always-on machine
+  (power settings, for example) is opt-in through host variables, not a default.
 
 ## Important Notes
 

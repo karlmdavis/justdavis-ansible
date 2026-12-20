@@ -1,0 +1,10 @@
+---
+##
+# Variables for all macOS hosts.
+##
+
+# Every Mac we manage is Apple Silicon, where Homebrew lives here.
+brew_prefix: /opt/homebrew
+
+# The system Python that ships with the Xcode Command Line Tools.
+ansible_python_interpreter: /usr/bin/python3

@@ -1,0 +1,30 @@
+---
+
+- name: Read Power Settings
+  ansible.builtin.command:
+    cmd: /usr/bin/pmset -g
+  register: base_darwin_pmset
+  changed_when: false
+  check_mode: false
+
+# Each setting appears in the `pmset -g` output as its name followed by its value, so a setting is only
+# written when that pair is missing.
+- name: Configure Power Settings
+  ansible.builtin.command:
+    cmd: "/usr/bin/pmset -a {{ item.key }} {{ item.value }}"
+  loop: "{{ base_darwin_power_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: >-
+    base_darwin_pmset.stdout is not
+    search('^\s*' ~ item.key ~ '\s+' ~ item.value ~ '(\s|$)', multiline=True)
+  changed_when: true
+  become: true
+
+- name: Verify Host Name
+  ansible.builtin.command:
+    cmd: /usr/sbin/scutil --get HostName
+  register: base_darwin_host_name
+  failed_when: base_darwin_host_name.stdout != base_hostname
+  changed_when: false
+  tags: test

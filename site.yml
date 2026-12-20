@@ -87,6 +87,9 @@
       tags:
         - monitoring
 
+# The baseline for every host, whatever its platform: the roles here support both Linux and macOS, so
+# that the two are kept in step from one place. Like the Linux hosts, the Macs are reached as an admin
+# account with passwordless sudo, so this play escalates to root by default on both.
 - name: Apply Common Configuration
   hosts: all
   become: true
@@ -95,6 +98,13 @@
     - name: Import role - base
       ansible.builtin.import_role:
         name: base
+
+# The part of the common configuration that only exists on Linux.
+- name: Apply Linux Configuration
+  hosts: all:!macs
+  become: true
+  gather_facts: true
+  tasks:
     - name: Import role - auth_client
       ansible.builtin.import_role:
         name: auth_client

@@ -28,23 +28,24 @@
     mode: u=w,g=r,o=
     validate: '/usr/sbin/visudo --check --file=%s'
   become: true
+  when: user_karl_sudo_nopasswd
+
+# Without that file, the user's membership of the sudo group (below) still allows sudo, with a password.
+- name: Require a Password for the User's sudo Use
+  ansible.builtin.file:
+    path: '/etc/sudoers.d/{{ user_karl_target_user }}'
+    state: absent
+  become: true
+  when: not user_karl_sudo_nopasswd
 
 - name: Add User to sudo Group
-  # This seems redundant with the above sudoers.d entry,
-  # but is needed by polkit.
+  # This is what allows sudo with a password where the sudoers.d entry above is absent,
+  # and is needed by polkit either way.
   ansible.builtin.user:
     name: "{{ user_karl_target_user }}"
     groups: sudo
     append: true
   become: true
-
-- name: Authorize SSH Keys
-  ansible.posix.authorized_key:
-    user: "{{ user_karl_target_user }}"
-    key: "{{ item }}"
-  become: true
-  loop: "{{ user_karl_ssh_keys }}"
-  when: user_karl_ssh_keys | length > 0
 
 # Did you know Homebrew is a perfectly cromulent option for dev tools on Linux?
 # Me either, but it is!

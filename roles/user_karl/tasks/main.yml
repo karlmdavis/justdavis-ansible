@@ -1,7 +1,7 @@
 ---
 
 # Wherever the target user isn't the one that Ansible connected as, the tasks below escalate to become
-# that user. On the Macs they're the same user, so nothing escalates.
+# that user.
 
 - name: Import tasks - linux.yml
   ansible.builtin.import_tasks: linux.yml

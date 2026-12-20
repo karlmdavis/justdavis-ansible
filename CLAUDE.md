@@ -196,15 +196,29 @@ git status --untracked-files=all
 
 ### Supporting More Than One Platform
 
-- A role's name says what it does, not which platform it is for: don't create `mac_*` or `linux_*` twins.
-- When a role supports more than one platform, give each its own task file (`tasks/linux.yml`,
-  `tasks/darwin.yml`) and have `tasks/main.yml` import each one under a single `ansible_system` condition.
-  Don't scatter platform conditions over individual tasks.
-- Plays decide which hosts get a role at all. Linux-only roles belong in plays that target `all:!macs`.
-- The Mac plays do not set `become`, because Homebrew refuses to run as root. Mac tasks escalate
-  individually: `become: true` for root, or `become_user` for the user that owns what the task manages.
-- Macs are reached as `localuser`, an admin account with passwordless sudo, as the Linux hosts are. The
-  account that people and agents actually work as (`karl`) keeps password-protected sudo.
+The aim is to keep the platforms in step. Configuration that is meant to match on Linux and macOS drifts
+apart quietly once it lives in two places, and nobody enjoys auditing for that.
+
+- **Share by default.** A role's name says what it does, not which platform it is for: don't create
+  `mac_*` or `linux_*` twins. A role that both platforms need goes in the `Apply Common Configuration`
+  play, which targets every host.
+- **Let how much differs decide the shape inside a role.**
+  - Where most tasks are the same and a few differ, keep the shared tasks in one list, and confine what
+    differs to a variable whose default depends on the platform, an `ansible_system` condition, or a
+    small per-platform task file. `user_karl` and `homebrew` are like this.
+  - Where almost nothing is shared, give each platform its own task file (`tasks/linux.yml`,
+    `tasks/darwin.yml`), imported from `tasks/main.yml` under one condition each. `base` is like this: its
+    Linux tasks are apt packages, ufw and systemd, none of which exist on a Mac.
+  - Either way, a setting that both platforms have (the timezone, the host name) should come from the
+    same variable on both.
+- **Plays decide which hosts get a role at all.** Roles that only exist on one platform belong in
+  `Apply Linux Configuration` (which targets `all:!macs`) or `Apply macOS Configuration`.
+- **Escalation works the same on both.** Macs are reached as `localuser`, an admin account with
+  passwordless sudo, as the Linux hosts are, and plays escalate to root by default. A task that must not
+  run as root (anything involving Homebrew, or files in a user's home) sets `become_user`. The account
+  that people and agents actually work as (`karl`) keeps password-protected sudo.
+- **Don't assume a Mac is a server.** Some are laptops. Anything that only suits an always-on machine
+  (power settings, for example) is opt-in through host variables, not a default.
 
 ## Important Notes
 

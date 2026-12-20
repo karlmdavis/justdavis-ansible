@@ -153,8 +153,8 @@ Notes:
 
 * Very little on a Mac runs as root. Most tasks escalate from `localuser` to the `karl` user instead,
   because that is who owns Homebrew (which refuses to run as root), the dotfiles and the agents.
-* `localuser` never logs in at the screen. It can be hidden from the login window with
-  `sudo dscl . create /Users/localuser IsHidden 1`.
+* `localuser` is an ordinary admin account otherwise, and can be logged in to at the screen when that's
+  useful.
 * The Macs can't be tested in AWS. They are covered by the `test-macos` GitHub Actions workflow instead,
   which runs the same play against a hosted macOS runner.
 

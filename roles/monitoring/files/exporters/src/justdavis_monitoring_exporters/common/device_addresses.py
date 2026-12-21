@@ -1,12 +1,12 @@
 """The device address inventory: which LAN address each device (by MAC) has, from several sources.
 
 Why it exists (2026-10-30): the ping and AirPlay probes used to learn addresses from one place, the
-AmpliFi router's WiFi client table. When that scrape failed for a day the probe target files froze
-while the HomePods' DHCP addresses moved, so the probes watched the wrong devices and reported a
+router's WiFi client table (an AmpliFi's, then). When that scrape failed for a day the probe target
+files froze while the HomePods' DHCP addresses moved, so the probes watched the wrong devices and reported a
 HomePod's AirPlay service as gone. A wired device never appeared in that table at all.
 
 How it works. Several PRODUCERS each write their own file under `/shared/device-addresses/`: the
-router feed (`router.json`, written by the amplifi exporter), mDNS announcements (`mdns.json`) and the
+router feed (`router.json`, written by the unifi exporter), mDNS announcements (`mdns.json`) and the
 kernel's neighbour table (`arp.json`, both written by the lan_discovery exporter). A producer never
 reads another's file, so the latest data from every producer is preserved as it was observed. Within
 its file a producer keeps every (device, address) pair it has seen, with first-seen and last-seen times,
@@ -59,7 +59,7 @@ log = logging.getLogger(__name__)
 # In precedence order for `latest()`: see the module docstring.
 type Source = Literal["arp", "mdns", "router"]
 SOURCES: tuple[Source, ...] = get_args(Source.__value__)
-type Role = Literal["client", "router", "mesh_point"]
+type Role = Literal["client", "router", "access_point"]
 _ROLES: tuple[str, ...] = get_args(Role.__value__)
 
 DEVICE_ADDRESSES_DIR = "device-addresses"
@@ -355,10 +355,10 @@ class AddressInventory:
         )
 
     def role(self, mac: Mac) -> Role:
-        """What the device is: `router` or `mesh_point` when any source says so (only the router feed
+        """What the device is: `router` or `access_point` when any source says so (only the router feed
         knows), else `client`. Independent of which source supplies the address."""
         roles = {o.role for o in self._by_mac.get(mac, ())}
-        for role in ("router", "mesh_point"):
+        for role in ("router", "access_point"):
             if role in roles:
                 return cast(Role, role)
         return "client"
@@ -384,7 +384,7 @@ class AddressInventory:
         return {address: mac for address, (_, mac) in holders.items()}
 
     def infrastructure(self, *, now: float, max_age: float) -> tuple[tuple[Mac, Observation], ...]:
-        """The fresh address of every router or mesh point, by MAC (sorted), with the address taken from
+        """The fresh address of every router or access point, by MAC (sorted), with the address taken from
         whichever source is freshest even though only the router feed knows the role."""
         result: list[tuple[Mac, Observation]] = []
         for mac in sorted(self._by_mac):

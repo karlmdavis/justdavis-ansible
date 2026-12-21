@@ -1,0 +1,83 @@
+{
+ "meta": {
+  "rc": "ok"
+ },
+ "data": [
+  {
+   "mac": "02:00:00:00:00:10",
+   "is_wired": false,
+   "is_guest": false,
+   "network": "Default",
+   "essid": "test-wifi",
+   "uptime": 600,
+   "hostname": "Speaker-A",
+   "ip": "192.0.2.110",
+   "last_ip": "192.0.2.110",
+   "ap_mac": "02:00:00:00:00:01",
+   "radio": "na",
+   "channel": 48,
+   "signal": -48
+  },
+  {
+   "mac": "02:00:00:00:00:11",
+   "is_wired": false,
+   "is_guest": false,
+   "network": "Default",
+   "essid": "test-wifi",
+   "uptime": 600,
+   "hostname": "Speaker-B",
+   "last_ip": "192.0.2.111",
+   "ap_mac": "02:00:00:00:00:02",
+   "radio": "ng",
+   "channel": 1,
+   "signal": -66
+  },
+  {
+   "mac": "02:00:00:00:00:20",
+   "is_wired": false,
+   "is_guest": false,
+   "network": "Default",
+   "essid": "test-wifi",
+   "uptime": 600,
+   "hostname": "tablet",
+   "name": "Kid's Tablet",
+   "ip": "192.0.2.60",
+   "last_ip": "192.0.2.60",
+   "ap_mac": "02:00:00:00:00:02",
+   "radio": "6e",
+   "channel": 117,
+   "signal": -57
+  },
+  {
+   "mac": "02:00:00:00:00:30",
+   "is_wired": true,
+   "is_guest": false,
+   "network": "Default",
+   "hostname": "server",
+   "ip": "192.0.2.2",
+   "last_ip": "192.0.2.2",
+   "sw_mac": "02:00:00:00:00:01",
+   "sw_port": 1,
+   "uptime": 5000,
+   "fixed_ip": "192.0.2.2",
+   "use_fixedip": true
+  },
+  {
+   "mac": "02:00:00:00:00:31",
+   "is_wired": true,
+   "is_guest": false,
+   "network": "Default",
+   "hostname": "bridge",
+   "name": "Light Bridge",
+   "ip": "192.0.2.21",
+   "last_ip": "192.0.2.21",
+   "sw_mac": "02:00:00:00:00:01",
+   "sw_port": 2,
+   "uptime": 5000
+  },
+  {
+   "is_wired": false,
+   "hostname": "no-mac-entry"
+  }
+ ]
+}

@@ -11,7 +11,7 @@ each expected HomePod:
   It lags real failures by up to the record TTL (75 minutes) but shows what the LAN "sees" without
   being asked, which is the view an iPhone's AirPlay picker has.
 * Unicast reachability (`airplay_service_unicast_resolved`): the `_airplay._tcp` query again, sent
-  straight to the HomePod's address (from the AmpliFi exporter's target file) instead of to the
+  straight to the HomePod's address (from the device address inventory) instead of to the
   multicast group. A HomePod that answers unicast but not multicast is up and advertising; the
   multicast path between the wired LAN and its radio has lost it (2026-09-24: seen on 5 GHz clients of
   every access point, never on 2.4 GHz). One that answers neither has its AirPlay service down.

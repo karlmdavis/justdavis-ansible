@@ -125,7 +125,7 @@ def test_poll_only_probes_homepods() -> None:
 
 
 def test_unicast_queries_use_the_tracked_name_address_for_the_airplay_service_only() -> None:
-    # Addresses are keyed by the tracked name ("Speaker-A", as the AmpliFi exporter labels them), while
+    # Addresses are keyed by the tracked name ("Speaker-A", as every exporter labels them), while
     # the instance queried is the AirPlay name ("Speaker A"); RAOP is never queried by unicast.
     resolver = FakeResolver({"Speaker A", "Speaker B"}, unicast_resolvable={"Speaker A"})
     addresses = {"Speaker-A": "192.0.2.110"}

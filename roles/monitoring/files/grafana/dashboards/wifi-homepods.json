@@ -37,20 +37,15 @@
     {
       "id": 1,
       "type": "state-timeline",
-      "title": "HomePod mesh point, band and SSID (each row is one association; a row ending means it moved or changed SSID)",
+      "title": "HomePod access point and band (each row is one association; a row ending means it moved)",
       "gridPos": {"h": 12, "w": 24, "x": 0, "y": 0},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
         {
           "refId": "A",
-          "expr": "amplifi_client_info{kind=\"homepod\"}",
-          "legendFormat": "{{airplay_name}} · {{ap_name}} · {{band}} · {{network}}"
+          "expr": "unifi_tracked_client_info{kind=\"homepod\"}",
+          "legendFormat": "{{airplay_name}} · {{ap_name}} · {{band}}"
         }
-      ],
-      "transformations": [
-        {"id": "renameByRegex", "options": {"regex": "(.*) · User network$", "renamePattern": "$1 · main SSID"}},
-        {"id": "renameByRegex", "options": {"regex": "(.*) · Device specific network$", "renamePattern": "$1 · extra SSID"}},
-        {"id": "renameByRegex", "options": {"regex": "(.*) · Guest network$", "renamePattern": "$1 · guest SSID"}}
       ],
       "options": {
         "mergeValues": true,
@@ -69,17 +64,17 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "HomePod signal quality (router-reported, 0-100)",
+      "title": "HomePod signal at its access point (dBm; closer to 0 is stronger)",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
         {
           "refId": "A",
-          "expr": "amplifi_client_signal_quality{kind=\"homepod\"} * on (mac) group_left (airplay_name) max by (mac, airplay_name) (amplifi_client_info{kind=\"homepod\",airplay_name!=\"\"})",
+          "expr": "max by (mac) (unpoller_client_radio_signal_db) * on (mac) group_left (airplay_name) max by (mac, airplay_name) (unifi_tracked_client_info{kind=\"homepod\"})",
           "legendFormat": "{{airplay_name}}"
         }
       ],
-      "fieldConfig": {"defaults": {"min": 0, "max": 100, "unit": "none"}, "overrides": []}
+      "fieldConfig": {"defaults": {"unit": "dBm"}, "overrides": []}
     },
     {
       "id": 3,
@@ -216,13 +211,13 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "HomePod download rate, where the router reports byte counts",
+      "title": "HomePod download rate",
       "gridPos": {"h": 8, "w": 24, "x": 0, "y": 57},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
         {
           "refId": "A",
-          "expr": "homepod:download_bits_per_second:rate1m * on (name) group_left (airplay_name) max by (name, airplay_name) (amplifi_client_info{kind=\"homepod\",airplay_name!=\"\"})",
+          "expr": "homepod:download_bits_per_second:rate2m * on (name) group_left (airplay_name) max by (name, airplay_name) (unifi_tracked_client_info{kind=\"homepod\"})",
           "legendFormat": "{{airplay_name}}"
         }
       ],
@@ -231,44 +226,51 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "Mesh point backhaul minimum RSSI",
+      "title": "Access point wireless uplink signal",
       "gridPos": {"h": 8, "w": 12, "x": 0, "y": 65},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
-      "targets": [{"refId": "A", "expr": "amplifi_mesh_point_rssi_min_dbm", "legendFormat": "{{name}}"}],
+      "targets": [{"refId": "A", "expr": "unifi_device_uplink_signal_dbm", "legendFormat": "{{name}}"}],
       "fieldConfig": {"defaults": {"unit": "dBm"}, "overrides": []}
     },
     {
       "id": 8,
       "type": "table",
-      "title": "Mesh points",
+      "title": "UniFi devices",
       "gridPos": {"h": 8, "w": 12, "x": 12, "y": 65},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (mac, name, backhaul_band, platform, uplink, level) (amplifi_mesh_point_info)",
+          "expr": "max by (mac, name, role, model, uplink_type, uplink_band, uplink_name) (unifi_device_info)",
           "format": "table",
           "instant": true
         },
-        {"refId": "B", "expr": "max by (mac, name) (amplifi_mesh_point_online)", "format": "table", "instant": true},
-        {"refId": "C", "expr": "max by (mac, name) (amplifi_mesh_point_uptime_seconds)", "format": "table", "instant": true}
+        {"refId": "B", "expr": "max by (mac, name) (unifi_device_online)", "format": "table", "instant": true},
+        {"refId": "C", "expr": "max by (mac, name) (unifi_device_uptime_seconds)", "format": "table", "instant": true}
       ],
       "transformations": [
         {"id": "merge", "options": {}},
         {
           "id": "organize",
           "options": {
-            "excludeByName": {"Time": true, "Value #A": true, "platform": true},
+            "excludeByName": {"Time": true, "Value #A": true, "model": true},
             "indexByName": {
               "name": 0,
-              "uplink": 1,
-              "level": 2,
-              "backhaul_band": 3,
-              "Value #B": 4,
-              "Value #C": 5,
-              "mac": 6
+              "role": 1,
+              "uplink_type": 2,
+              "uplink_band": 3,
+              "uplink_name": 4,
+              "Value #B": 5,
+              "Value #C": 6,
+              "mac": 7
             },
-            "renameByName": {"Value #B": "online", "Value #C": "uptime"}
+            "renameByName": {
+              "uplink_type": "uplink",
+              "uplink_band": "uplink band",
+              "uplink_name": "uplink to",
+              "Value #B": "online",
+              "Value #C": "uptime"
+            }
           }
         }
       ],
@@ -280,13 +282,13 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Every WiFi client: signal quality (untracked devices shown by MAC)",
+      "title": "Every WiFi client: signal in dBm (named as the UniFi application names it)",
       "gridPos": {"h": 9, "w": 24, "x": 0, "y": 73},
       "datasource": {"type": "prometheus", "uid": "prometheus"},
       "targets": [
-        {"refId": "A", "expr": "amplifi_client_signal_quality{kind!=\"backhaul\"}", "legendFormat": "{{name}} {{mac}} ({{kind}})"}
+        {"refId": "A", "expr": "max by (mac, name) (unpoller_client_radio_signal_db)", "legendFormat": "{{name}} {{mac}}"}
       ],
-      "fieldConfig": {"defaults": {"min": 0, "max": 100}, "overrides": []}
+      "fieldConfig": {"defaults": {"unit": "dBm"}, "overrides": []}
     }
   ]
 }

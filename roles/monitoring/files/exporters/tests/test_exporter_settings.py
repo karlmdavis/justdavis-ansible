@@ -5,17 +5,17 @@ import json
 import pytest
 
 from justdavis_monitoring_exporters.airplay.main import AirplaySettings
-from justdavis_monitoring_exporters.amplifi.main import AmplifiSettings
 from justdavis_monitoring_exporters.common.settings import SettingsError, parse_fingerprint
 from justdavis_monitoring_exporters.gateway.main import GatewayDevice, GatewaySettings, UnpinnedGateway
 from justdavis_monitoring_exporters.hue.main import HueSettings
 from justdavis_monitoring_exporters.lan_discovery.main import LanDiscoverySettings
+from justdavis_monitoring_exporters.unifi.main import UnifiDevice, UnifiSettings, UnpinnedUnifi
 
 TRACKED_JSON = json.dumps([{"mac": "02:00:00:00:00:10", "name": "Speaker A", "kind": "homepod"}])
 
 
-def test_amplifi_settings_defaults_and_not_configured() -> None:
-    settings = AmplifiSettings.from_env({})
+def test_unifi_settings_defaults_and_not_configured() -> None:
+    settings = UnifiSettings.from_env({})
     assert settings.device is None
     assert settings.port == 9801
     assert settings.listen_addr == "0.0.0.0"
@@ -24,20 +24,22 @@ def test_amplifi_settings_defaults_and_not_configured() -> None:
     assert settings.shared_dir.name == "shared"
 
 
-def test_amplifi_settings_full() -> None:
-    settings = AmplifiSettings.from_env(
+def test_unifi_settings_full() -> None:
+    settings = UnifiSettings.from_env(
         {
-            "MONITORING_AMPLIFI_HOST": "10.0.0.1",
-            "AMPLIFI_PASSWORD": "pw",
-            "MONITORING_AMPLIFI_INTERVAL": "45",
+            "MONITORING_UNIFI_HOST": "10.0.0.1",
+            "UNIFI_USERNAME": "monitor",
+            "UNIFI_PASSWORD": "pw",
+            "MONITORING_UNIFI_TLS_FINGERPRINT_SHA256": "AB:" * 31 + "AB",
+            "MONITORING_UNIFI_INTERVAL": "45",
             "MONITORING_TRACKED_CLIENTS": TRACKED_JSON,
             "MONITORING_SHARED_DIR": "/tmp/shared",
             "MONITORING_LISTEN_ADDR": "127.0.0.1",
-            "MONITORING_AMPLIFI_PORT": "9901",
+            "MONITORING_UNIFI_PORT": "9901",
         }
     )
-    assert settings.device is not None
-    assert settings.device.base_url == "http://10.0.0.1"
+    assert isinstance(settings.device, UnifiDevice)
+    assert settings.device.base_url == "https://10.0.0.1"
     assert settings.interval_seconds == 45
     assert settings.tracked_clients[0].name == "Speaker A"
     assert str(settings.shared_dir) == "/tmp/shared"
@@ -46,9 +48,19 @@ def test_amplifi_settings_full() -> None:
     assert "pw" not in repr(settings)
 
 
-def test_amplifi_settings_require_password_when_configured() -> None:
+@pytest.mark.parametrize("missing", ["UNIFI_USERNAME", "UNIFI_PASSWORD"])
+def test_unifi_settings_require_credentials_when_configured(missing: str) -> None:
+    env = {"MONITORING_UNIFI_HOST": "10.0.0.1", "UNIFI_USERNAME": "monitor", "UNIFI_PASSWORD": "pw"}
+    del env[missing]
     with pytest.raises(SettingsError):
-        AmplifiSettings.from_env({"MONITORING_AMPLIFI_HOST": "10.0.0.1"})
+        UnifiSettings.from_env(env)
+
+
+def test_unifi_settings_without_fingerprint_yield_an_unpinned_console_that_cannot_be_polled() -> None:
+    settings = UnifiSettings.from_env(
+        {"MONITORING_UNIFI_HOST": "10.0.0.1", "UNIFI_USERNAME": "monitor", "UNIFI_PASSWORD": "pw"}
+    )
+    assert settings.device == UnpinnedUnifi(host="10.0.0.1")
 
 
 def test_gateway_settings() -> None:
@@ -90,7 +102,7 @@ def test_gateway_settings_reject_malformed_fingerprint() -> None:
 
 def test_zero_interval_is_rejected() -> None:
     with pytest.raises(SettingsError):
-        AmplifiSettings.from_env({"AMPLIFI_PASSWORD": "pw", "MONITORING_AMPLIFI_INTERVAL": "0"})
+        UnifiSettings.from_env({"MONITORING_UNIFI_INTERVAL": "0"})
 
 
 def test_airplay_settings() -> None:

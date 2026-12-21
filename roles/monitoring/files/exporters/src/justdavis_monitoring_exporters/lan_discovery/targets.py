@@ -32,7 +32,7 @@ AIRPLAY_PORT = 7000
 PING_TARGETS_FILE = "ping-targets.yml"
 AIRPLAY_TARGETS_FILE = "airplay-targets.json"
 
-type TargetKind = Literal["static", "router", "mesh_point"] | ClientKind
+type TargetKind = Literal["static", "router", "access_point"] | ClientKind
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,7 +48,7 @@ class TargetInfo:
     name: str
     kind: TargetKind
     # The tracked client's AirPlay name, so dashboards can label its ping and port probes the way the
-    # airplay_* series are labelled; blank for static targets, the router, and mesh points.
+    # airplay_* series are labelled; blank for static targets, the router, and access points.
     airplay_name: str = ""
     # Which inventory source supplied the address; blank for static targets.
     source: str = ""
@@ -62,12 +62,12 @@ def target_infos(
     now: float,
     max_age: float,
 ) -> tuple[TargetInfo, ...]:
-    """Static targets first, then the router and mesh points, then the tracked clients with a fresh
+    """Static targets first, then the router and access points, then the tracked clients with a fresh
     address, one entry per address (the first description wins)."""
     candidates: list[TargetInfo] = [TargetInfo(ip=ip, name=ip, kind="static") for ip in static]
     for mac, observation in inventory.infrastructure(now=now, max_age=max_age):
         role = inventory.role(mac)
-        kind: TargetKind = "router" if role == "router" else "mesh_point"
+        kind: TargetKind = "router" if role == "router" else "access_point"
         candidates.append(
             TargetInfo(
                 ip=observation.address,

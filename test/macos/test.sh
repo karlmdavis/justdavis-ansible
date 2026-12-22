@@ -26,10 +26,18 @@ runPlay() {
 echo "Applying the play..."
 runPlay "$@"
 
+# `ansible-playbook` has no option to fail when a run changes something, so the second run's summary is
+# checked instead: after its `PLAY RECAP` line there is one line per host, each of which has to report
+# that nothing changed.
 echo "Applying the play again, to verify that it is idempotent..."
 secondRunLog="$(mktemp)"
 runPlay "$@" | tee "${secondRunLog}"
-if ! grep -E -q 'changed=0 +unreachable=0 +failed=0' "${secondRunLog}"; then
+recap="$(sed -n '/^PLAY RECAP/,$p' "${secondRunLog}")"
+if [ -z "${recap}" ]; then
+  echo "The second run printed no summary, so it can't be checked." >&2
+  exit 1
+fi
+if echo "${recap}" | grep -E -q '(changed|unreachable|failed)=[1-9]'; then
   echo "The second run was not idempotent: see the tasks marked 'changed', above." >&2
   exit 1
 fi

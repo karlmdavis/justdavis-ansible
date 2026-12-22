@@ -1,0 +1,9 @@
+---
+# Linting only covers the files listed in `test/lint.sh` so far: see that script.
+
+# Run entirely from what's in the repo: don't go and install roles or collections.
+offline: true
+
+exclude_paths:
+  - .venv/
+  - roles_external/

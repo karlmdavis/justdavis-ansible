@@ -1,0 +1,23 @@
+---
+# Linting only covers the files listed in `test/lint.sh` so far: see that script.
+
+extends: default
+
+rules:
+  # The project's line length, from `CLAUDE.md`.
+  line-length:
+    max: 110
+  # GitHub Actions workflows don't start with a document marker.
+  document-start: disable
+  # GitHub Actions' `on:` key isn't a boolean.
+  truthy:
+    check-keys: false
+  # The four settings below are the ones that ansible-lint requires, so that the two tools agree.
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

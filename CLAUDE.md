@@ -189,6 +189,14 @@ git status --untracked-files=all
 - **In Markdown files, always leave a blank line preceding the start of a list** to improve readability and visual separation.
 - **Comments should end with a period** for proper punctuation and consistency.
 
+### Linting
+
+- `./test/lint.sh` runs yamllint, ansible-lint and shellcheck, and the `Lint` workflow runs it on every
+  pull request.
+- It only covers the files listed in that script: linting was added long after most of the project was
+  written. When you add a file, or clean up an existing one, add it to the right list there.
+- Don't add a file to the lists with its findings suppressed. Fix the findings, or leave the file out.
+
 ### AWS Usage
 - AWS is used primarily for testing infrastructure, not production services
 - Keep AWS costs minimal by ensuring test teardown works properly

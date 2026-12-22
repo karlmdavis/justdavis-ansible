@@ -37,7 +37,7 @@ if [ -z "${recap}" ]; then
   echo "The second run printed no summary, so it can't be checked." >&2
   exit 1
 fi
-if echo "${recap}" | grep -E -q '(changed|unreachable|failed)=[1-9]'; then
+if grep -E -q '(changed|unreachable|failed)=[1-9]' <<< "${recap}"; then
   echo "The second run was not idempotent: see the tasks marked 'changed', above." >&2
   exit 1
 fi

@@ -119,6 +119,16 @@
       ansible.builtin.import_role:
         name: user_karl
 
+# The part of the common configuration that only exists on macOS.
+- name: Apply macOS Configuration
+  hosts: macs
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Import role - homebrew
+      ansible.builtin.import_role:
+        name: homebrew
+
 - name: Configure Workstations
   hosts: workstations
   become: true

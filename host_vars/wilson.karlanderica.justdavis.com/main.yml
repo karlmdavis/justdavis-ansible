@@ -13,3 +13,49 @@ base_darwin_power_settings:
   disksleep: 0
   autorestart: 1
   womp: 1
+
+# Homebrew belongs to Karl's account, not to the admin account that Ansible connects as.
+homebrew_user: karl
+
+##
+# Homebrew packages that only this host needs. Anything Karl wants on every machine belongs in his
+# dotfiles' package manifest instead.
+##
+
+homebrew_taps:
+  - antoniorodr/memo
+  - bro3886/tap
+  - keith/formulae
+  - raine/claude-history
+  - steipete/tap
+
+homebrew_formulae:
+  # Reverse proxy in front of the agent's dashboard.
+  - caddy
+  # Audio and video codecs, for the agent's voice features.
+  - ffmpeg
+  # Builds the agent's dashboard, and runs MCP servers through `npx`.
+  - node
+  # Local speech-to-text.
+  - whisper.cpp
+  # Email, Google Workspace, Calendar, Reminders, Notes and Messages from the command line.
+  - himalaya
+  - googleworkspace-cli
+  - bro3886/tap/ical
+  - keith/formulae/reminders-cli
+  - antoniorodr/memo/memo
+  - steipete/tap/imsg
+  # Search across past Claude Code sessions.
+  - raine/claude-history/claude-history
+
+homebrew_casks:
+  - tailscale-app
+  - 1password
+  - 1password-cli
+  - google-chrome
+  - gcloud-cli
+  - iterm2
+  - slack
+  - todoist-app
+  # The Claude desktop app. Claude Code itself is installed by the dotfiles.
+  - claude

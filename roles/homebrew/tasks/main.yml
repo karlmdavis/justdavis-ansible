@@ -1,0 +1,20 @@
+---
+
+- name: Require a Homebrew User Other Than Root
+  ansible.builtin.assert:
+    that: homebrew_user != 'root'
+    fail_msg: >-
+      Homebrew refuses to run as root. Set homebrew_user to the account that owns (or will own) the
+      Homebrew installation on this host.
+    quiet: true
+
+- name: Import tasks - linux.yml
+  ansible.builtin.import_tasks: linux.yml
+  when: ansible_system == 'Linux'
+
+- name: Import tasks - darwin.yml
+  ansible.builtin.import_tasks: darwin.yml
+  when: ansible_system == 'Darwin'
+
+- name: Import tasks - packages.yml
+  ansible.builtin.import_tasks: packages.yml

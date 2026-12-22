@@ -135,7 +135,14 @@ The Mac can be prepared as follows, working as `karl` at its screen (or over SSH
     $ sudo visudo --check
     ```
 
-6. Authorize your SSH key for `localuser`, from the machine that will run Ansible, and verify both the
+6. Install [Homebrew](https://brew.sh/) as `karl`, who will own it. Its installer has to be run
+   interactively, because it prompts for the `sudo` password:
+
+    ```
+    $ /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    ```
+
+7. Authorize your SSH key for `localuser`, from the machine that will run Ansible, and verify both the
    login and the passwordless `sudo`:
 
     ```
@@ -143,7 +150,7 @@ The Mac can be prepared as follows, working as `karl` at its screen (or over SSH
     $ ssh localuser@wilson.tail26736d.ts.net sudo --non-interactive true
     ```
 
-7. Run the plays:
+8. Run the plays:
 
     ```
     $ ./ansible-playbook-wrapper site.yml --limit=macs

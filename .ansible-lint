@@ -1,0 +1,15 @@
+---
+# `test/lint.sh` says which files this is applied to.
+
+# The strictest of ansible-lint's rule sets.
+profile: production
+
+# Fail on warnings too: by default, ansible-lint reports some findings as warnings and still passes.
+strict: true
+
+# No network access while linting: no installing of requirements, schema refresh or version check.
+offline: true
+
+exclude_paths:
+  - .venv/
+  - roles_external/

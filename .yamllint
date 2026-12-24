@@ -1,0 +1,26 @@
+---
+# `test/lint.sh` says which files this is applied to.
+
+extends: default
+
+rules:
+  # The project's line length for Ansible YAML, from `CLAUDE.md`, applied here to every YAML file that
+  # is linted. It is a hard limit, except that yamllint lets a single unbreakable word (a URL, say) run
+  # over.
+  line-length:
+    max: 110
+  # Disabled everywhere, because GitHub Actions workflows conventionally have no document marker.
+  document-start: disable
+  # GitHub Actions' `on:` key isn't a boolean.
+  truthy:
+    check-keys: false
+  # ansible-lint reads this file too, for its own `yaml` rule, and rejects it unless the four rules below
+  # have exactly these values (along with `braces.min-spaces-inside: 0`, which is yamllint's default).
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  braces:
+    max-spaces-inside: 1
+  octal-values:
+    forbid-implicit-octal: true
+    forbid-explicit-octal: true

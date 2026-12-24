@@ -1,0 +1,60 @@
+name: Test macOS
+
+# The AWS-based tests (`test/test.sh`) only provision Linux hosts, so the Macs are tested here instead:
+# the playbook is applied to the hosted runner itself.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces the run in progress. Elsewhere, each commit is in a group of
+# its own, so that every commit on `main` gets a result however quickly the next one follows.
+concurrency:
+  group: test-macos-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Fail, instead of quietly resolving new versions, if `uv.lock` doesn't match `pyproject.toml`.
+  UV_LOCKED: "1"
+
+jobs:
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # This is v6.8.0, pinned to its commit because this is a third-party action.
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Install external Ansible roles
+        run: uv run ansible-galaxy install -r install_roles.yml
+
+      # This workflow has no access to the vault password, so the encrypted vault is removed: Ansible
+      # would otherwise fail to decrypt it as soon as it loaded `group_vars/all`. That only works while
+      # nothing applied to the Macs reads a `vault_*` variable without an `is_test` alternative: a failure
+      # here about an undefined `vault_*` variable means that something now does. The password file has
+      # to exist, because `ansible.cfg` names it.
+      - name: Stand in for the vault
+        run: |
+          rm group_vars/all/vault.yml
+          echo "not-the-vault-password" > vault.password
+
+      - name: Check playbook syntax
+        run: uv run ansible-playbook site.yml --syntax-check
+
+      - name: Apply the playbook to this runner, twice, and check the result
+        run: ./test/macos/test.sh

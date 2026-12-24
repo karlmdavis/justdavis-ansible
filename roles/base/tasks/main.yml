@@ -14,7 +14,8 @@
 
 # Sets the timezone through `timedatectl` on Linux and `systemsetup` on macOS. macOS applies the change
 # asynchronously, so the module can read the old value straight back and report a failure: trying again
-# finds the new value in place.
+# finds the new value in place. That retry reports "ok", so on macOS this task never reports a change:
+# don't hang a handler off it.
 - name: Configure Timezone
   community.general.timezone:
     name: "{{ base_timezone }}"

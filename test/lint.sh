@@ -16,7 +16,8 @@
 #
 #     $ ./test/lint.sh
 #
-# New files are found by comparing with `origin/main`. Set `LINT_BASE_REF` to compare with something else.
+# New files are found by comparing with `origin/main`: only committed files count. Set `LINT_BASE_REF`
+# to compare with something else, as the `Lint` workflow does.
 ##
 
 set -e
@@ -64,6 +65,11 @@ shellFiles=(
   test/macos/test.sh
 )
 
+# New files that can't be linted at all, each with its reason. This is for files that only look like
+# YAML or shell, such as a Jinja template named `something.sh`: not for files with findings to fix.
+exemptFiles=(
+)
+
 if ! command -v shellcheck > /dev/null; then
   echo "shellcheck is not installed: see the top of this script." >&2
   exit 1
@@ -78,8 +84,11 @@ if ! git rev-parse --verify --quiet "${baseRef}" > /dev/null; then
   exit 1
 fi
 echo "Checking that files added since ${baseRef} are listed..."
-listedFiles="$(printf '%s\n' "${ansibleFiles[@]}" "${yamlFiles[@]}" "${shellFiles[@]}")"
-addedFiles="$(git diff --name-only --diff-filter=A "${baseRef}...HEAD" -- '*.yml' '*.yaml' '*.sh')"
+listedFiles="$(printf '%s\n' "${ansibleFiles[@]}" "${yamlFiles[@]}" "${shellFiles[@]}" "${exemptFiles[@]}")"
+# Renames are reported as an added file, so that renaming a file doesn't get it past this, and paths
+# are printed as they are, so that unusual ones can still be matched against the lists.
+addedFiles="$(git -c core.quotePath=false diff --no-renames --name-only --diff-filter=A \
+  "${baseRef}...HEAD" -- '*.yml' '*.yaml' '*.sh')"
 unlistedFiles=""
 while IFS= read -r addedFile; do
   if [ -n "${addedFile}" ] && ! grep -F -x -q -e "${addedFile}" <<< "${listedFiles}"; then

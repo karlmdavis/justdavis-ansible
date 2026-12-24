@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request replaces the run in progress. Runs on `main` are never cancelled, so
-# that every commit there gets a result.
+# A newer push to a pull request replaces the run in progress. Elsewhere, each commit is in a group of
+# its own, so that every commit on `main` gets a result however quickly the next one follows.
 concurrency:
-  group: lint-${{ github.ref }}
+  group: lint-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -34,12 +34,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # The v6 release line, pinned to a commit because this is a third-party action.
+      # This is v6.8.0, pinned to its commit because this is a third-party action.
       - name: Install uv
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
 
       - name: Install Python dependencies
         run: uv sync --locked
 
+      # The script looks for new files that it hasn't been told about, by comparing with the branch that a
+      # pull request targets or, for a push, with the commit that was there before it.
       - name: Run the linters
+        env:
+          LINT_BASE_REF: >-
+            ${{ github.event_name == 'push' && github.event.before
+            || format('origin/{0}', github.base_ref || 'main') }}
         run: ./test/lint.sh

@@ -143,7 +143,7 @@ cleanLine="${cleanLine}"'.*rescued=0[[:space:]]+ignored=0[[:space:]]*$'
 # matching itself counts as a failure, and not as there being nothing to complain about.
 hostLineCount="$(grep -c . <<< "${hostLines}")"
 cleanLineCount="$(grep -E -c "${cleanLine}" <<< "${hostLines}" || true)"
-if [ "${cleanLineCount}" != "${hostLineCount}" ]; then
+if ! [[ "${hostLineCount}" =~ ^[1-9][0-9]*$ ]] || [ "${cleanLineCount}" != "${hostLineCount}" ]; then
   grep -E -v "${cleanLine}" <<< "${hostLines}" >&2 || true
   echo "The second run was not idempotent: the summary lines above are not clean." >&2
   exit 1

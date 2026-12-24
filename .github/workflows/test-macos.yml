@@ -1,7 +1,7 @@
 name: Test macOS
 
-# The AWS-based tests can only provision Linux hosts, so the Macs are tested here instead: the
-# playbook is applied to the hosted runner itself.
+# The AWS-based tests (`test/test.sh`) only provision Linux hosts, so the Macs are tested here instead:
+# the playbook is applied to the hosted runner itself.
 
 on:
   pull_request:
@@ -13,9 +13,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the run in progress. Runs on `main` are never cancelled, so
+# that every commit there gets a result.
 concurrency:
   group: test-macos-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Fail, instead of quietly resolving new versions, if `uv.lock` doesn't match `pyproject.toml`.
+  UV_LOCKED: "1"
 
 jobs:
   test-macos:
@@ -24,18 +30,24 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
+      # The v6 release line, pinned to a commit because this is a third-party action.
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
 
       - name: Install Python dependencies
-        run: uv sync
+        run: uv sync --locked
 
       - name: Install external Ansible roles
         run: uv run ansible-galaxy install -r install_roles.yml
 
-      # This workflow has no access to the vault password, so the encrypted vault is removed and the
-      # roles fall back to their `is_test` values. The password file itself just has to exist.
+      # This workflow has no access to the vault password, so the encrypted vault is removed: Ansible
+      # would otherwise fail to decrypt it as soon as it loaded `group_vars/all`. That only works while
+      # nothing applied to the Macs reads a `vault_*` variable without an `is_test` alternative: a failure
+      # here about an undefined `vault_*` variable means that something now does. The password file has
+      # to exist, because `ansible.cfg` names it.
       - name: Stand in for the vault
         run: |
           rm group_vars/all/vault.yml
@@ -44,5 +56,5 @@ jobs:
       - name: Check playbook syntax
         run: uv run ansible-playbook site.yml --syntax-check
 
-      - name: Apply the playbook to this runner, twice
+      - name: Apply the playbook to this runner, twice, and check the result
         run: ./test/macos/test.sh

@@ -1,6 +1,6 @@
 name: Lint
 
-# Runs the linters over the files listed in `test/lint.sh`, which is only part of the project so far.
+# Runs the linters, through `test/lint.sh`. That script says which files are covered.
 
 on:
   pull_request:
@@ -12,23 +12,34 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the run in progress. Runs on `main` are never cancelled, so
+# that every commit there gets a result.
 concurrency:
   group: lint-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Fail, instead of quietly resolving new versions, if `uv.lock` doesn't match `pyproject.toml`.
+  UV_LOCKED: "1"
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The full history is fetched so that the script can tell which files a pull request adds.
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
+      # The v6 release line, pinned to a commit because this is a third-party action.
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
 
       - name: Install Python dependencies
-        run: uv sync
+        run: uv sync --locked
 
       - name: Run the linters
         run: ./test/lint.sh

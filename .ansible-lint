@@ -1,7 +1,13 @@
 ---
-# Linting only covers the files listed in `test/lint.sh` so far: see that script.
+# `test/lint.sh` says which files this is applied to.
 
-# Run entirely from what's in the repo: don't go and install roles or collections.
+# The strictest of ansible-lint's rule sets.
+profile: production
+
+# Fail on warnings too: by default, ansible-lint reports some findings as warnings and still passes.
+strict: true
+
+# No network access while linting: no installing of requirements, schema refresh or version check.
 offline: true
 
 exclude_paths:

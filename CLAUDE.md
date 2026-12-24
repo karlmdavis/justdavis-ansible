@@ -49,6 +49,11 @@ The codebase uses Ansible roles in `/roles/` for modular configuration:
 ./ansible-playbook-wrapper site.yml --limit=eddings.justdavis.com
 ```
 
+#### Linting
+```bash
+./test/lint.sh
+```
+
 #### Testing in AWS
 ```bash
 # Full test cycle: provision, configure, test, teardown
@@ -101,6 +106,7 @@ This ensures reproducible environments and prevents polluting the system Python 
 ### Inventory Structure
 - `hosts`: Production inventory with eddings server, plus the `workstations` and `macs` groups
 - `test/hosts-test`: Generated dynamically for AWS test instances
+- `test/macos/hosts.yml`: The one-host inventory for the macOS test, which targets the machine it runs on
 - `group_vars/all/`: Variables shared across all hosts
 - `host_vars/`: Host-specific variable overrides
 
@@ -115,6 +121,12 @@ The repository supports a dual-environment approach:
 The AWS-based testing infrastructure is critical - it provisions ephemeral systems, runs playbooks, verifies results, and tears down resources. While the implementation may seem "janky," it has proven to be an incredible investment in reliability and confidence.
 
 Use the `is_test` variable to conditionally skip network configurations incompatible with cloud environments.
+
+The AWS tests only cover the Linux hosts. The Macs are covered by the `Test macOS` workflow
+(`.github/workflows/test-macos.yml`), which runs `test/macos/test.sh` on a hosted macOS runner: it applies
+the playbook to the runner, applies it again to check that nothing changes, and then checks the runner's
+configuration directly. It has no vault access, so nothing applied to the Macs may need a vault secret
+when `is_test` is set. Don't run that script on a machine you care about: it reconfigures it.
 
 ## Development Workflow
 
@@ -191,11 +203,14 @@ git status --untracked-files=all
 
 ### Linting
 
-- `./test/lint.sh` runs yamllint, ansible-lint and shellcheck, and the `Lint` workflow runs it on every
-  pull request.
-- It only covers the files listed in that script: linting was added long after most of the project was
-  written. When you add a file, or clean up an existing one, add it to the right list there.
-- Don't add a file to the lists with its findings suppressed. Fix the findings, or leave the file out.
+- `./test/lint.sh` runs yamllint, ansible-lint and shellcheck. The `Lint` workflow runs it on every pull
+  request and on every push to `main`.
+- It only covers the files listed in that script, because most of the project does not pass the linters
+  yet.
+- A new YAML file or shell script must be added to one of the lists: the script fails if a branch adds one
+  that isn't listed. Add an existing file once you have cleaned it up.
+- Don't add a file to the lists with its findings suppressed: fix the findings.
+- `shellcheck` is not installed by `uv`. Install it separately (`brew install shellcheck`).
 
 ### AWS Usage
 - AWS is used primarily for testing infrastructure, not production services
